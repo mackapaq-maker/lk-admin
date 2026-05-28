@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏢 Офис — Отдел обработки</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+:root {
+  --wall: #3d2b1f;
+  --c-mgmt: #ede0ff;
+  --c-chill: #d4f0c8;
+  --c-meeting: #c8e8f8;
+  --c-conf: #fdecc8;
+  --c-curator: #fffff0;
+  --c-hr: #ffe0e0;
+  --c-senior: #d0f0e8;
+  --c-lobby: #ebebeb;
+  --px: 'Press Start 2P', monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #4a7a3a;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--px);
+}
+
+/* TOP BAR */
+.topbar {
+  height: 38px;
+  background: rgba(10,10,20,0.88);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  color: #fff;
+  font-size: 8px;
+  flex-shrink: 0;
+  border-bottom: 2px solid #111;
+  z-index: 100;
+}
+
+/* WORLD */
+.world {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.04) 0, rgba(0,0,0,0.04) 1px, transparent 1px, transparent 32px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.04) 0, rgba(0,0,0,0.04) 1px, transparent 1px, transparent 32px),
+    #5a9040;
+  cursor: grab;
+  user-select: none;
+}
+.world:active { cursor: grabbing; }
+
+/* MAP */
+.map {
+  position: relative;
+  width: 1800px;
+  height: 1080px;
+}
+
+/* OUTDOOR ELEMENTS */
+.otree {
+  position: absolute;
+  font-size: 42px;
+  filter: drop-shadow(2px 4px 0 rgba(0,0,0,0.35));
+  animation: sway 5s ease-in-out infinite;
+  pointer-events: none;
+}
+.flower {
+  position: absolute;
+  font-size: 18px;
+  animation: floatup 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes sway { 0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)} }
+@keyframes floatup { 0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-7px) rotate(5deg)} }
+
+/* BUILDING */
+.building {
+  position: absolute;
+  top: 90px;
+  left: 200px;
+  width: 1400px;
+  height: 840px;
+  border: 5px solid var(--wall);
+  box-shadow: 8px 8px 0 rgba(0,0,0,0.5);
+  overflow: visible;
+  background: #cbb890;
+  image-rendering: pixelated;
+}
+
+.building-sign {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #3d2b1f;
+  color: #f5c518;
+  padding: 6px 18px;
+  font-size: 7px;
+  border-radius: 4px 4px 0 0;
+  white-space: nowrap;
+  border: 2px solid #6b4a2f;
+  border-bottom: none;
+}
+
+/* TILES pattern */
+.tiles {
+  background-image:
+    linear-gradient(rgba(0,0,0,0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,0,0,0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ROOM */
+.room {
+  position: absolute;
+  overflow: visible;
+}
+
+/* ROOM LABEL */
+.rlbl {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 6px;
+  color: rgba(0,0,0,0.45);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* DESK */
+.desk {
+  position: absolute;
+  width: 52px;
+  height: 36px;
+  background: #8b6420;
+  border: 2px solid #5a3e10;
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+/* FURNITURE emoji */
+.furn {
+  position: absolute;
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(1px 2px 0 rgba(0,0,0,0.25));
+  pointer-events: none;
+}
+
+/* CARPET */
+.carpet {
+  position: absolute;
+  border-radius: 3px;
+  opacity: 0.35;
+}
+
+/* WINDOW */
+.win {
+  position: absolute;
+  background: linear-gradient(135deg, #a8d8f0 0%, #c8eefa 50%, #a8d8f0 100%);
+  border: 2px solid var(--wall);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.6);
+}
+
+/* DOOR */
+.door {
+  position: absolute;
+  background: #a07828;
+  border: 2px solid #5a3e10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+/* CHARACTER */
+.char {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  z-index: 20;
+  animation: bob 2.8s ease-in-out infinite;
+  transition: transform 0.15s;
+}
+.char:hover { transform: scale(1.18) !important; }
+
+@keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+.char:nth-of-type(2){animation-delay:.5s}
+.char:nth-of-type(3){animation-delay:1s}
+.char:nth-of-type(4){animation-delay:1.5s}
+.char:nth-of-type(5){animation-delay:.25s}
+.char:nth-of-type(6){animation-delay:.75s}
+.char:nth-of-type(7){animation-delay:1.25s}
+
+.char-head {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 6px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.4);
+  box-shadow: 2px 2px 0 rgba(0,0,0,0.4);
+  position: relative;
+}
+.char-body {
+  width: 18px;
+  height: 13px;
+  border: 2px solid rgba(0,0,0,0.7);
+  margin-top: -1px;
+  box-shadow: 2px 2px 0 rgba(0,0,0,0.35);
+}
+.char-name {
+  background: rgba(0,0,0,0.82);
+  color: #fff;
+  font-size: 5px;
+  padding: 2px 5px;
+  white-space: nowrap;
+  margin-top: 3px;
+  border-radius: 2px;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  position: absolute;
+  bottom: 0; right: 0;
+}
+
+/* TREE HEALTH */
+.tree-box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tree-emoji { font-size: 50px; animation: sway 4s ease-in-out infinite; }
+.tree-lbl { font-size: 5px; color: rgba(0,0,0,0.5); margin-top: 4px; text-align: center; }
+
+/* NOTICE BOARD */
+.notice {
+  position: absolute;
+  background: #f5c518;
+  border: 2px solid #c8a000;
+  border-radius: 3px;
+  padding: 6px 8px;
+  font-size: 6px;
+  color: #222;
+  line-height: 1.7;
+  font-family: monospace;
+  box-shadow: 3px 3px 0 rgba(0,0,0,0.25);
+}
+
+/* SCOREBOARD */
+.scoreboard {
+  position: absolute;
+  background: rgba(255,215,0,0.08);
+  border: 2px solid rgba(255,215,0,0.35);
+  border-radius: 4px;
+  padding: 8px 14px;
+  text-align: center;
+}
+
+/* BIG SCREEN */
+.bigscreen {
+  position: absolute;
+  background: #0a0a1a;
+  border: 4px solid #333;
+  border-radius: 4px;
+  box-shadow: 0 0 24px rgba(60,120,255,0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+}
+
+/* DOCK */
+.dock-wrap {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+}
+.dock {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  background: rgba(15,15,25,0.88);
+  backdrop-filter: blur(16px);
+  padding: 8px 14px 10px;
+  border-radius: 22px;
+  border: 2px solid rgba(255,255,255,0.12);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.55);
+}
+.di {
+  width: 46px; height: 46px;
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.18);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+}
+.di:hover { transform: translateY(-13px) scale(1.32); background: rgba(255,255,255,0.22); }
+.di.on { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.38); }
+.di .tip {
+  position: absolute;
+  top: -28px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.82);
+  color: #fff;
+  font-size: 6px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  font-family: var(--px);
+  transition: opacity 0.15s;
+}
+.di:hover .tip { opacity: 1; }
+.dsep { width: 1px; height: 28px; background: rgba(255,255,255,0.18); align-self: center; margin: 0 2px; }
+
+/* MODAL */
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(5px);
+}
+.overlay.open { display: flex; }
+.modal {
+  background: #14141f;
+  border: 3px solid #6d28d9;
+  border-radius: 14px;
+  padding: 26px;
+  width: 340px;
+  color: #fff;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.65), 0 0 0 1px rgba(109,40,217,0.25);
+  animation: popIn 0.28s ease;
+  position: relative;
+}
+@keyframes popIn { from{opacity:0;transform:scale(0.88) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
+.m-close {
+  position: absolute; top: 12px; right: 12px;
+  background: rgba(255,255,255,0.08);
+  border: none; color: #fff;
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.m-close:hover { background: rgba(255,255,255,0.18); }
+.m-avatar {
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  border: 3px solid;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: bold;
+  flex-shrink: 0;
+}
+.m-hdr { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.m-name { font-size: 9px; line-height: 1.6; }
+.m-role { font-size: 7px; opacity: 0.55; margin-top: 3px; }
+.m-team { font-size: 6px; color: #777; margin-bottom: 10px; }
+.m-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+.stat.full { grid-column: 1 / -1; }
+.sval { font-size: 15px; font-weight: bold; font-family: monospace; }
+.slbl { font-size: 6px; opacity: 0.45; margin-top: 4px; font-family: var(--px); }
+.sbadge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 20px;
+  font-size: 6px; margin-top: 6px;
+  font-family: var(--px);
+}
+.sbadge::before { content:''; width:6px; height:6px; border-radius:50%; }
+.s-on { background: rgba(52,199,89,0.14); color: #34c759; }
+.s-on::before { background: #34c759; }
+.s-busy { background: rgba(255,69,58,0.14); color: #ff453a; }
+.s-busy::before { background: #ff453a; }
+
+/* TOAST */
+.toast {
+  position: fixed;
+  top: 56px; right: 20px;
+  background: #14141f;
+  color: #fff;
+  border: 2px solid #6d28d9;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 7px;
+  font-family: var(--px);
+  z-index: 999;
+  animation: popIn 0.25s ease;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:10px">
+    <span>🏢</span><span>ОТДЕЛ ОБРАБОТКИ · ENTERA</span>
+  </div>
+  <div id="clock" style="color:#aaa;font-size:8px"></div>
+  <div style="font-size:7px;color:#aaa" id="weather-bar">☀️ Погода в команде: хорошо</div>
+</div>
+
+<!-- WORLD -->
+<div class="world" id="world">
+<div class="map" id="map">
+
+  <!-- OUTDOOR TREES -->
+  <div class="otree" style="top:20px;left:40px">🌳</div>
+  <div class="otree" style="top:60px;left:105px;font-size:30px;animation-delay:1.2s">🌲</div>
+  <div class="otree" style="top:20px;left:1700px">🌳</div>
+  <div class="otree" style="top:65px;left:1635px;font-size:28px;animation-delay:1.7s">🌲</div>
+  <div class="otree" style="top:920px;left:40px;font-size:36px;animation-delay:.8s">🌳</div>
+  <div class="otree" style="top:900px;left:1680px;font-size:38px;animation-delay:2.1s">🌳</div>
+  <div class="otree" style="top:920px;left:1730px;font-size:26px;animation-delay:.4s">🌲</div>
+
+  <!-- MAY FLOWERS -->
+  <div class="flower" style="top:130px;left:155px;animation-delay:.3s">🌸</div>
+  <div class="flower" style="top:100px;left:1610px;animation-delay:.9s">🌺</div>
+  <div class="flower" style="top:950px;left:110px;animation-delay:.6s">🌼</div>
+  <div class="flower" style="top:960px;left:1650px;animation-delay:1.3s">🌻</div>
+  <div class="flower" style="top:60px;left:1750px;animation-delay:.2s;font-size:14px">🌷</div>
+
+  <!-- BUILDING -->
+  <div class="building tiles" id="building">
+    <div class="building-sign">🏢 ОТДЕЛ ОБРАБОТКИ · ENTERA</div>
+
+    <!-- Top windows (decorative) -->
+    <div class="win" style="top:8px;left:70px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:160px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:370px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:460px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:670px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:760px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:1000px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:1100px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:1250px;width:38px;height:22px"></div>
+    <div class="win" style="top:8px;left:1340px;width:38px;height:22px"></div>
+
+    <!-- ══════════════ ROW 1: MANAGEMENT + CHILL ══════════════ -->
+
+    <!-- MANAGEMENT OFFICE 1: Director -->
+    <div class="room tiles" style="top:0;left:0;width:295px;height:200px;background:var(--c-mgmt);border-right:4px solid var(--wall);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">👑 Директор</span>
+      <div class="carpet" style="top:20px;left:12px;right:12px;bottom:12px;background:#7c3aed"></div>
+      <div class="win" style="top:30px;left:12px;width:30px;height:18px"></div>
+      <div class="win" style="top:30px;right:12px;width:30px;height:18px"></div>
+      <div class="furn" style="bottom:18px;left:14px">📚</div>
+      <div class="furn" style="top:30px;left:60px">🌿</div>
+      <div class="furn" style="bottom:18px;right:14px">🏆</div>
+      <div class="desk" style="top:100px;left:100px">🖥️</div>
+      <div class="char" style="top:62px;left:107px"
+        onclick="showProfile({name:'Директор',role:'Директор',color:'#6d28d9',initials:'ДИ',status:'online',crit:'1.8%',noncrit:'2.0%',docs:'1 240',team:'Весь отдел'})">
+        <div class="char-head" style="background:#6d28d9">ДИ<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#6d28d9"></div>
+        <div class="char-name">Директор</div>
+      </div>
+    </div>
+
+    <!-- MANAGEMENT OFFICE 2: Dept Head -->
+    <div class="room tiles" style="top:0;left:295px;width:295px;height:200px;background:var(--c-mgmt);border-right:4px solid var(--wall);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">🎯 Рук. отдела</span>
+      <div class="carpet" style="top:20px;left:12px;right:12px;bottom:12px;background:#1d4ed8"></div>
+      <div class="win" style="top:30px;left:12px;width:30px;height:18px"></div>
+      <div class="win" style="top:30px;right:12px;width:30px;height:18px"></div>
+      <div class="furn" style="bottom:18px;left:14px">📋</div>
+      <div class="furn" style="top:30px;left:60px">🌵</div>
+      <div class="furn" style="bottom:18px;right:14px">📊</div>
+      <div class="desk" style="top:100px;left:100px">🖥️</div>
+      <div class="char" style="top:62px;left:107px"
+        onclick="showProfile({name:'Рук. отдела',role:'Руководитель отдела',color:'#1d4ed8',initials:'РО',status:'busy',crit:'—',noncrit:'—',docs:'—',team:'Весь отдел'})">
+        <div class="char-head" style="background:#1d4ed8">РО<div class="dot" style="background:#ff453a"></div></div>
+        <div class="char-body" style="background:#1d4ed8"></div>
+        <div class="char-name">Рук. отдела</div>
+      </div>
+    </div>
+
+    <!-- MANAGEMENT OFFICE 3: Extra -->
+    <div class="room tiles" style="top:0;left:590px;width:295px;height:200px;background:var(--c-mgmt);border-right:4px solid var(--wall);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">💼 Доп. кабинет</span>
+      <div class="carpet" style="top:20px;left:12px;right:12px;bottom:12px;background:#be185d"></div>
+      <div class="win" style="top:30px;left:12px;width:30px;height:18px"></div>
+      <div class="win" style="top:30px;right:12px;width:30px;height:18px"></div>
+      <div class="furn" style="bottom:18px;left:14px">🗂️</div>
+      <div class="furn" style="top:30px;right:50px">🌸</div>
+      <div class="furn" style="bottom:18px;right:14px">📌</div>
+      <div class="desk" style="top:100px;left:100px">🖥️</div>
+    </div>
+
+    <!-- CHILL ZONE -->
+    <div class="room tiles" style="top:0;left:885px;width:515px;height:200px;background:var(--c-chill);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">☕ Зона отдыха</span>
+      <!-- Sofas -->
+      <div class="furn" style="top:28px;left:18px;font-size:30px">🛋️</div>
+      <div class="furn" style="top:28px;left:110px;font-size:30px">🛋️</div>
+      <!-- Coffee table -->
+      <div style="position:absolute;top:72px;left:65px;width:40px;height:24px;background:#8b6420;border:2px solid #5a3e10;border-radius:2px;box-shadow:2px 2px 0 rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;font-size:12px">☕</div>
+      <!-- Kitchen corner -->
+      <div class="furn" style="top:110px;left:18px;font-size:20px">🫖</div>
+      <div class="furn" style="top:110px;left:54px;font-size:20px">💧</div>
+      <div class="furn" style="top:110px;left:90px;font-size:20px">🍕</div>
+      <!-- Bookshelf -->
+      <div class="furn" style="top:20px;left:220px;font-size:26px">📚</div>
+      <div class="furn" style="top:60px;left:220px;font-size:24px">📖</div>
+      <!-- Gamepad / chill items -->
+      <div class="furn" style="top:110px;left:220px;font-size:20px">🎮</div>
+      <!-- Tree (department health) -->
+      <div class="tree-box" style="bottom:8px;right:16px">
+        <div class="tree-emoji" id="deptTree">🌳</div>
+        <div class="tree-lbl">Здоровье отдела<br>% крит: <span id="treePct">2.1%</span></div>
+      </div>
+      <!-- May flowers near tree -->
+      <div class="flower" style="bottom:50px;right:90px;font-size:14px;animation-delay:.4s">🌼</div>
+      <div class="flower" style="bottom:62px;right:120px;font-size:12px;animation-delay:.9s">🌸</div>
+    </div>
+
+    <!-- ══════════════ ROW 2: MEETING + CONF + HALL ══════════════ -->
+
+    <!-- MEETING ROOM -->
+    <div class="room tiles" style="top:200px;left:0;width:580px;height:210px;background:var(--c-meeting);border-right:4px solid var(--wall);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">🖥️ Зал совещаний</span>
+      <div class="bigscreen" style="top:18px;left:50%;transform:translateX(-50%);width:220px;height:120px">📊</div>
+      <!-- Long table -->
+      <div style="position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:300px;height:38px;background:#8b6420;border:2px solid #5a3e10;border-radius:2px;box-shadow:3px 3px 0 rgba(0,0,0,0.3)"></div>
+      <!-- Chairs -->
+      <div class="furn" style="bottom:56px;left:110px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:56px;left:160px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:56px;left:210px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:56px;left:260px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:56px;left:310px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:16px;left:110px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:16px;left:160px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:16px;left:210px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:16px;left:260px;font-size:13px">🪑</div>
+      <div class="furn" style="bottom:16px;left:310px;font-size:13px">🪑</div>
+    </div>
+
+    <!-- CONFERENCE ROOM -->
+    <div class="room tiles" style="top:200px;left:580px;width:360px;height:210px;background:var(--c-conf);border-right:4px solid var(--wall);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">📞 Переговорка</span>
+      <!-- Round table -->
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#8b6420;border:2px solid #5a3e10;border-radius:50%;width:110px;height:75px;box-shadow:3px 3px 0 rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;font-size:26px">💻</div>
+      <div class="furn" style="top:26px;left:26px;font-size:14px">🪑</div>
+      <div class="furn" style="top:26px;right:26px;font-size:14px">🪑</div>
+      <div class="furn" style="bottom:26px;left:26px;font-size:14px">🪑</div>
+      <div class="furn" style="bottom:26px;right:26px;font-size:14px">🪑</div>
+      <div class="furn" style="top:18px;right:14px;font-size:18px">📺</div>
+      <div class="furn" style="bottom:18px;left:50%;font-size:16px">🫙</div>
+    </div>
+
+    <!-- HALL / CORRIDOR -->
+    <div class="room tiles" style="top:200px;left:940px;width:460px;height:210px;background:var(--c-lobby);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">🚶 Коридор</span>
+      <!-- Notice board -->
+      <div class="notice" style="top:18px;left:18px;width:130px">
+        <div style="font-weight:bold;margin-bottom:5px;font-size:7px">📌 ОБЪЯВЛЕНИЯ</div>
+        <div>▸ Встреча пт 18:00</div>
+        <div>▸ Итоги мая 2026</div>
+        <div>▸ ДР коллеги! 🎂</div>
+        <div>▸ Обновление вики</div>
+      </div>
+      <!-- Hall of fame mini -->
+      <div style="position:absolute;top:18px;right:18px;background:rgba(255,215,0,0.1);border:2px solid rgba(255,215,0,0.35);border-radius:4px;padding:8px 14px;text-align:center">
+        <div style="font-size:7px;color:#888;margin-bottom:5px">🏆 ЛИДЕРЫ</div>
+        <div style="font-size:7px;color:#ffd700">1. ParaDocs</div>
+        <div style="font-size:7px;color:#c0c0c0">2. Xfiles</div>
+        <div style="font-size:7px;color:#cd7f32">3. RfA</div>
+      </div>
+      <!-- Plants -->
+      <div class="furn" style="bottom:22px;left:20px;font-size:30px">🪴</div>
+      <div class="furn" style="bottom:22px;right:20px;font-size:30px">🪴</div>
+      <!-- Cooler -->
+      <div class="furn" style="bottom:22px;left:50%;font-size:24px">💧</div>
+    </div>
+
+    <!-- ══════════════ ROW 3: CURATOR OPEN SPACE ══════════════ -->
+
+    <div class="room tiles" style="top:410px;left:0;width:1400px;height:210px;background:var(--c-curator);border-bottom:4px solid var(--wall)">
+      <span class="rlbl">👥 Зона кураторов — Открытый опенспейс</span>
+
+      <!-- 7 curator stations, evenly spaced -->
+      <!-- Each station: desk + character, spacing ~195px -->
+
+      <!-- Curator 1: Ready for Action (x=18) -->
+      <div class="desk" style="top:90px;left:18px">🖥️</div>
+      <div class="char" style="top:52px;left:25px"
+        onclick="showProfile({name:'Куратор 1',role:'Куратор',color:'#047857',initials:'К1',status:'online',crit:'2.1%',noncrit:'3.2%',docs:'845',team:'Ready for Action'})">
+        <div class="char-head" style="background:#047857">К1<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#047857"></div>
+        <div class="char-name">Ready for Action</div>
+      </div>
+
+      <!-- Curator 2: Xfiles (x=213) -->
+      <div class="desk" style="top:90px;left:213px">🖥️</div>
+      <div class="char" style="top:52px;left:220px"
+        onclick="showProfile({name:'Куратор 2',role:'Куратор',color:'#065f46',initials:'К2',status:'online',crit:'1.9%',noncrit:'2.8%',docs:'920',team:'Xfiles'})">
+        <div class="char-head" style="background:#065f46">К2<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#065f46"></div>
+        <div class="char-name">Xfiles</div>
+      </div>
+
+      <!-- Curator 3: Brigada K (x=408) -->
+      <div class="desk" style="top:90px;left:408px">🖥️</div>
+      <div class="char" style="top:52px;left:415px"
+        onclick="showProfile({name:'Куратор 3',role:'Куратор',color:'#166534',initials:'К3',status:'online',crit:'2.3%',noncrit:'3.1%',docs:'780',team:'Brigada K'})">
+        <div class="char-head" style="background:#166534">К3<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#166534"></div>
+        <div class="char-name">Brigada K</div>
+      </div>
+
+      <!-- Curator 4: ParaDocs (x=603) -->
+      <div class="desk" style="top:90px;left:603px">🖥️</div>
+      <div class="char" style="top:52px;left:610px"
+        onclick="showProfile({name:'Куратор 4',role:'Куратор',color:'#14532d',initials:'К4',status:'online',crit:'1.7%',noncrit:'2.5%',docs:'1020',team:'ParaDocs'})">
+        <div class="char-head" style="background:#14532d">К4<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#14532d"></div>
+        <div class="char-name">ParaDocs</div>
+      </div>
+
+      <!-- Curator 5: Docsbusters (x=798) -->
+      <div class="desk" style="top:90px;left:798px">🖥️</div>
+      <div class="char" style="top:52px;left:805px"
+        onclick="showProfile({name:'Куратор 5',role:'Куратор',color:'#155e75',initials:'К5',status:'busy',crit:'2.8%',noncrit:'3.5%',docs:'690',team:'Docsbusters'})">
+        <div class="char-head" style="background:#155e75">К5<div class="dot" style="background:#ff453a"></div></div>
+        <div class="char-body" style="background:#155e75"></div>
+        <div class="char-name">Docsbusters</div>
+      </div>
+
+      <!-- Curator 6: АСТаХановцы (x=993) -->
+      <div class="desk" style="top:90px;left:993px">🖥️</div>
+      <div class="char" style="top:52px;left:1000px"
+        onclick="showProfile({name:'Куратор 6',role:'Куратор',color:'#1e3a5f',initials:'К6',status:'online',crit:'2.0%',noncrit:'2.9%',docs:'870',team:'АСТаХановцы'})">
+        <div class="char-head" style="background:#1e3a5f">К6<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#1e3a5f"></div>
+        <div class="char-name">АСТаХановцы</div>
+      </div>
+
+      <!-- Curator 7: Enterята (x=1188) -->
+      <div class="desk" style="top:90px;left:1188px">🖥️</div>
+      <div class="char" style="top:52px;left:1195px"
+        onclick="showProfile({name:'Куратор 7',role:'Куратор',color:'#312e81',initials:'К7',status:'online',crit:'2.2%',noncrit:'3.0%',docs:'810',team:'Enterята'})">
+        <div class="char-head" style="background:#312e81">К7<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#312e81"></div>
+        <div class="char-name">Enterята</div>
+      </div>
+
+      <!-- Divider plants between desks -->
+      <div class="furn" style="bottom:18px;left:145px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:340px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:535px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:730px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:925px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:1120px;font-size:16px">🌱</div>
+      <div class="furn" style="bottom:18px;left:1330px;font-size:16px">🌱</div>
+
+      <!-- Partition walls (visual only) -->
+      <div style="position:absolute;top:30px;left:190px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+      <div style="position:absolute;top:30px;left:385px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+      <div style="position:absolute;top:30px;left:580px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+      <div style="position:absolute;top:30px;left:775px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+      <div style="position:absolute;top:30px;left:970px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+      <div style="position:absolute;top:30px;left:1165px;width:2px;height:150px;background:rgba(0,0,0,0.08)"></div>
+    </div>
+
+    <!-- ══════════════ ROW 4: HR + SENIOR + LOBBY ══════════════ -->
+
+    <!-- HR ZONE -->
+    <div class="room tiles" style="top:620px;left:0;width:340px;height:220px;background:var(--c-hr);border-right:4px solid var(--wall)">
+      <span class="rlbl">💼 HR-зона</span>
+      <div class="desk" style="top:80px;left:30px">🖥️</div>
+      <div class="char" style="top:42px;left:37px"
+        onclick="showProfile({name:'HR-менеджер 1',role:'HR-менеджер',color:'#9f1239',initials:'HR',status:'online',crit:'—',noncrit:'—',docs:'—',team:'HR'})">
+        <div class="char-head" style="background:#9f1239">HR<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#9f1239"></div>
+        <div class="char-name">HR менеджер</div>
+      </div>
+      <div class="desk" style="top:80px;left:210px">🖥️</div>
+      <div class="char" style="top:42px;left:217px"
+        onclick="showProfile({name:'HR-менеджер 2',role:'HR-менеджер',color:'#be123c',initials:'HR',status:'online',crit:'—',noncrit:'—',docs:'—',team:'HR'})">
+        <div class="char-head" style="background:#be123c">HR<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#be123c"></div>
+        <div class="char-name">HR менеджер</div>
+      </div>
+      <div class="furn" style="bottom:20px;left:16px">🗂️</div>
+      <div class="furn" style="bottom:20px;right:16px">📋</div>
+      <div class="furn" style="top:140px;left:128px;font-size:24px">🌷</div>
+    </div>
+
+    <!-- SENIOR OPS ZONE -->
+    <div class="room tiles" style="top:620px;left:340px;width:450px;height:220px;background:var(--c-senior);border-right:4px solid var(--wall)">
+      <span class="rlbl">⭐ Старшие операторы</span>
+      <div class="desk" style="top:80px;left:20px">🖥️</div>
+      <div class="char" style="top:42px;left:27px"
+        onclick="showProfile({name:'Ст. оператор 1',role:'Старший оператор',color:'#c2410c',initials:'СО',status:'online',crit:'1.5%',noncrit:'2.0%',docs:'340',team:'—'})">
+        <div class="char-head" style="background:#c2410c">СО<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#c2410c"></div>
+        <div class="char-name">Ст. оператор</div>
+      </div>
+      <div class="desk" style="top:80px;left:185px">🖥️</div>
+      <div class="char" style="top:42px;left:192px"
+        onclick="showProfile({name:'Ст. оператор 2',role:'Старший оператор',color:'#b45309',initials:'СО',status:'online',crit:'1.8%',noncrit:'2.3%',docs:'290',team:'—'})">
+        <div class="char-head" style="background:#b45309">СО<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#b45309"></div>
+        <div class="char-name">Ст. оператор</div>
+      </div>
+      <div class="desk" style="top:80px;left:350px">🖥️</div>
+      <div class="char" style="top:42px;left:357px"
+        onclick="showProfile({name:'Подменный',role:'Подменный',color:'#6d28d9',initials:'ПД',status:'online',crit:'—',noncrit:'—',docs:'—',team:'—'})">
+        <div class="char-head" style="background:#6d28d9">ПД<div class="dot" style="background:#34c759"></div></div>
+        <div class="char-body" style="background:#6d28d9"></div>
+        <div class="char-name">Подменный</div>
+      </div>
+      <div class="furn" style="bottom:20px;left:16px">⭐</div>
+      <div class="furn" style="bottom:20px;right:16px">🏅</div>
+    </div>
+
+    <!-- LOBBY / ENTRANCE -->
+    <div class="room tiles" style="top:620px;left:790px;width:610px;height:220px;background:var(--c-lobby)">
+      <span class="rlbl">🚪 Вход / Лобби</span>
+      <!-- Reception desk -->
+      <div style="position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#8b6420;border:2px solid #5a3e10;border-radius:2px;width:190px;height:28px;box-shadow:3px 3px 0 rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;font-size:8px;color:#f5deb3;font-family:var(--px)">🏢 РЕСЕПШН</div>
+      <!-- Leaderboard -->
+      <div class="scoreboard" style="top:72px;left:50%;transform:translateX(-50%)">
+        <div style="font-size:7px;color:#888;margin-bottom:6px;font-family:var(--px)">🏆 ДОСКА ПОЧЁТА — МАЙ 2026</div>
+        <div style="font-size:8px;color:#ffd700;margin-bottom:3px">🥇 ParaDocs · 1.7% крит</div>
+        <div style="font-size:8px;color:#c0c0c0;margin-bottom:3px">🥈 Xfiles · 1.9% крит</div>
+        <div style="font-size:8px;color:#cd7f32">🥉 Ready for Action · 2.1%</div>
+      </div>
+      <!-- Plants at entrance -->
+      <div class="furn" style="bottom:30px;left:30px;font-size:32px">🪴</div>
+      <div class="furn" style="bottom:30px;right:30px;font-size:32px">🪴</div>
+      <!-- Door -->
+      <div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:70px;height:14px;background:#a07828;border:2px solid #5a3e10;border-bottom:none;display:flex;align-items:center;justify-content:center;font-size:7px;color:#fff;font-family:var(--px)">ВХОД</div>
+    </div>
+
+  </div><!-- /building -->
+
+  <!-- Sidewalk to entrance -->
+  <div style="position:absolute;top:1000px;left:630px;width:340px;height:50px;background:#ccc090;border:2px solid #aaa070"></div>
+
+</div><!-- /map -->
+</div><!-- /world -->
+
+<!-- DOCK -->
+<div class="dock-wrap">
+  <div class="dock">
+    <div class="di on" onclick="navTo('office',this)"><span class="tip">Офис</span>🏢</div>
+    <div class="di" onclick="navTo('metrics',this)"><span class="tip">Метрики</span>📊</div>
+    <div class="dsep"></div>
+    <div class="di" onclick="navTo('tasks',this)"><span class="tip">Задачи</span>✅</div>
+    <div class="di" onclick="navTo('calendar',this)"><span class="tip">Планирование</span>📅</div>
+    <div class="dsep"></div>
+    <div class="di" onclick="navTo('teams',this)"><span class="tip">Команды</span>👥</div>
+    <div class="di" onclick="navTo('wiki',this)"><span class="tip">База знаний</span>📖</div>
+    <div class="di" onclick="navTo('feedback',this)"><span class="tip">Обратная связь</span>💬</div>
+    <div class="dsep"></div>
+    <div class="di" onclick="navTo('settings',this)"><span class="tip">Настройки</span>⚙️</div>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div class="overlay" id="profileModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <button class="m-close" onclick="closeModal()">✕</button>
+    <div class="m-hdr">
+      <div class="m-avatar" id="mAvatar"></div>
+      <div>
+        <div class="m-name" id="mName"></div>
+        <div class="m-role" id="mRole"></div>
+        <div id="mStatus"></div>
+      </div>
+    </div>
+    <div class="m-team">КОМАНДА: <span id="mTeam" style="color:#ccc"></span></div>
+    <div class="m-stats">
+      <div class="stat">
+        <div class="sval" id="mCrit" style="color:#ff453a"></div>
+        <div class="slbl">% Крит. ошибок</div>
+      </div>
+      <div class="stat">
+        <div class="sval" id="mNonCrit" style="color:#ff9500"></div>
+        <div class="slbl">% Некрит. ошибок</div>
+      </div>
+      <div class="stat full">
+        <div class="sval" id="mDocs" style="color:#30d158"></div>
+        <div class="slbl">Проверено документов</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CLOCK ──────────────────────────────────────────────────
+const DAYS = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const MONTHS = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+function tick() {
+  const n = new Date();
+  const h = String(n.getHours()).padStart(2,'0');
+  const m = String(n.getMinutes()).padStart(2,'0');
+  const s = String(n.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `${DAYS[n.getDay()]} ${n.getDate()} ${MONTHS[n.getMonth()]} · ${h}:${m}:${s}`;
+}
+setInterval(tick, 1000); tick();
+
+// ── TREE HEALTH ─────────────────────────────────────────────
+// critPct: avg crit error rate across department
+function updateTree(critPct) {
+  const el = document.getElementById('deptTree');
+  document.getElementById('treePct').textContent = critPct.toFixed(1) + '%';
+  if (critPct < 1.5)      el.textContent = '🌳'; // lush
+  else if (critPct < 2.5) el.textContent = '🌳'; // healthy
+  else if (critPct < 3.5) el.textContent = '🌲'; // ok
+  else if (critPct < 5.0) el.textContent = '🪴'; // struggling
+  else                    el.textContent = '🌵'; // bad
+}
+updateTree(2.1); // placeholder — replace with real API data
+
+// ── PROFILE MODAL ────────────────────────────────────────────
+function showProfile(p) {
+  const av = document.getElementById('mAvatar');
+  av.style.background = p.color;
+  av.style.borderColor = p.color;
+  av.style.color = '#fff';
+  av.textContent = p.initials;
+  document.getElementById('mName').textContent = p.name;
+  document.getElementById('mRole').textContent = p.role;
+  document.getElementById('mTeam').textContent = p.team;
+  document.getElementById('mCrit').textContent = p.crit;
+  document.getElementById('mNonCrit').textContent = p.noncrit;
+  document.getElementById('mDocs').textContent = p.docs;
+  document.getElementById('mStatus').innerHTML = p.status === 'online'
+    ? '<span class="sbadge s-on">● Онлайн</span>'
+    : '<span class="sbadge s-busy">● Занят</span>';
+  document.getElementById('profileModal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('profileModal').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── DOCK NAV ─────────────────────────────────────────────────
+function navTo(page, el) {
+  document.querySelectorAll('.di').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  if (page !== 'office') {
+    toast(`Раздел "${page}" — в разработке 🚧`);
+    setTimeout(() => {
+      el.classList.remove('on');
+      document.querySelector('.di').classList.add('on');
+    }, 2200);
+  }
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ── MAP DRAG TO PAN ──────────────────────────────────────────
+const world = document.getElementById('world');
+let dragging = false, sx, sy, sl, st;
+
+world.addEventListener('mousedown', e => {
+  if (e.target.closest('.char') || e.target.closest('.modal')) return;
+  dragging = true;
+  sx = e.pageX; sy = e.pageY;
+  sl = world.scrollLeft; st = world.scrollTop;
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  e.preventDefault();
+  world.scrollLeft = sl - (e.pageX - sx);
+  world.scrollTop  = st - (e.pageY - sy);
+});
+
+// Center on load
+window.addEventListener('load', () => {
+  world.scrollLeft = (world.scrollWidth  - world.clientWidth)  / 2;
+  world.scrollTop  = (world.scrollHeight - world.clientHeight) / 2 - 60;
+});
+
+// ── SEASONAL: auto-adjust tree for holidays ──────────────────
+function checkSeason() {
+  const now = new Date();
+  const m = now.getMonth() + 1; // 1-12
+  const d = now.getDate();
+  const tree = document.getElementById('deptTree');
+  const wb = document.getElementById('weather-bar');
+
+  // New Year / Christmas (Dec 24 – Jan 14)
+  if ((m === 12 && d >= 24) || (m === 1 && d <= 14)) {
+    tree.textContent = '🎄';
+    wb.textContent = '❄️ Новый год! Украшаем ёлку';
+  }
+  // Valentine's Day
+  else if (m === 2 && d === 14) {
+    wb.textContent = '💝 С Днём святого Валентина!';
+  }
+  // Feb 23
+  else if (m === 2 && d === 23) {
+    wb.textContent = '🎖️ С Днём защитника!';
+  }
+  // Mar 8
+  else if (m === 3 && d === 8) {
+    wb.textContent = '🌹 С 8 марта!';
+  }
+  // May 1-9
+  else if (m === 5 && d >= 1 && d <= 9) {
+    wb.textContent = '🎆 Майские праздники! Отдыхаем';
+  }
+}
+checkSeason();
+</script>
+</body>
+</html>
