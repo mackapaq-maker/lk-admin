@@ -1,0 +1,122 @@
+КОД ДЛЯ GOOGLE APPS SCRIPT
+===========================
+Вставить целиком в редактор (Расширения → Apps Script), заменив весь существующий код.
+
+Лист «Доступ» в таблице должен иметь 4 столбца (первая строка — заголовки):
+  email | пароль | имя | роль
+
+----------------------------------------------------------
+
+// Шаг 1: запустите эту функцию вручную (▶), чтобы выдать разрешения Google.
+// После того как нажмёте «Разрешить» — функцию можно не трогать, она не мешает.
+function testAuth() {
+  SpreadsheetApp.getActiveSpreadsheet();
+  Logger.log('Разрешения выданы успешно');
+}
+
+function doGet(e) {
+  var cb       = (e && e.parameter && e.parameter.callback) || '';
+  var email    = ((e && e.parameter && e.parameter.email)    || '').toLowerCase().trim();
+  var password = ((e && e.parameter && e.parameter.password) || '').trim();
+
+  function respond(obj) {
+    var json = JSON.stringify(obj);
+    var out  = cb ? cb + '(' + json + ')' : json;
+    var mime = cb ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.TEXT;
+    return ContentService.createTextOutput(out).setMimeType(mime);
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  var accessSheet = ss.getSheetByName('Доступ');
+  if (!accessSheet)
+    return respond({authorized: false, error: 'Лист «Доступ» не найден'});
+
+  var accessData = accessSheet.getDataRange().getValues();
+  var headers = accessData[0].map(function(h) { return String(h).toLowerCase().trim(); });
+  var emailCol    = headers.indexOf('email');
+  var passwordCol = headers.indexOf('пароль');
+  var nameCol     = headers.indexOf('имя');
+  var roleCol     = headers.indexOf('роль');
+
+  if (emailCol === -1 || !email)
+    return respond({authorized: false, error: 'Неверный запрос'});
+
+  var found = null;
+  for (var i = 1; i < accessData.length; i++) {
+    if (String(accessData[i][emailCol]).toLowerCase().trim() === email) {
+      found = accessData[i]; break;
+    }
+  }
+  if (!found)
+    return respond({authorized: false, error: 'Неверный email или пароль'});
+
+  if (passwordCol !== -1) {
+    var storedPwd = String(found[passwordCol]).trim();
+    if (storedPwd && storedPwd !== password)
+      return respond({authorized: false, error: 'Неверный email или пароль'});
+  }
+
+  var userName = nameCol !== -1 ? found[nameCol] : email;
+  var userRole = roleCol !== -1 ? found[roleCol] : '';
+
+  var dataSheet = null;
+  var sheets = ss.getSheets();
+  for (var j = 0; j < sheets.length; j++) {
+    if (sheets[j].getName() !== 'Доступ') { dataSheet = sheets[j]; break; }
+  }
+  if (!dataSheet)
+    return respond({authorized: false, error: 'Лист с данными не найден'});
+
+  var data = dataSheet.getDataRange().getValues();
+  var csv = data.map(function(row) {
+    return row.map(function(cell) {
+      var s = String(cell);
+      if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
+        return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }).join(',');
+  }).join('\r\n');
+
+  return respond({
+    authorized: true,
+    user: {name: String(userName), role: String(userRole), email: email},
+    csv: csv
+  });
+}
+
+----------------------------------------------------------
+
+ИНСТРУКЦИЯ (по порядку):
+
+1. Откройте Google Таблицу → Расширения → Apps Script
+
+2. Удалите весь существующий код, вставьте код выше, сохраните (Ctrl+S)
+
+3. ВЫДАЙТЕ РАЗРЕШЕНИЯ (обязательный шаг!):
+   - В выпадающем списке функций вверху выберите «testAuth»
+   - Нажмите ▶ Запустить
+   - Google откроет окно «Требуется авторизация» → нажмите «Разрешить»
+   - Если увидите предупреждение «Приложение не проверено» →
+     нажмите «Дополнительные настройки» → «Перейти на страницу ... (небезопасно)» → «Разрешить»
+   - В журнале выполнения должно появиться: «Разрешения выданы успешно»
+
+4. Разверните как веб-приложение:
+   - Развернуть → Новое развёртывание
+     (если уже разворачивали: Управление развёртываниями → карандаш → Новая версия → Развернуть)
+   - Тип: Веб-приложение
+   - Выполнять как: Я
+   - Доступ: Все (в т.ч. анонимные)
+   - Нажмите «Развернуть»
+
+5. Скопируйте ссылку вида:
+   https://script.google.com/macros/s/XXXXXXX/exec
+   Откройте файл дашборда в текстовом редакторе → Ctrl+F → найдите SHEETS_URL = '
+   Вставьте ссылку между кавычками → сохраните файл
+
+----------------------------------------------------------
+
+БЕЗОПАСНОСТЬ:
+- Пароли хранятся в таблице в открытом виде — подходит для внутреннего инструмента
+- Ссылку на дашборд не публикуйте открыто: URL Apps Script — дополнительный ключ доступа
+- Чтобы заблокировать пользователя — удалите его строку из листа «Доступ»

@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дашборд качества операторов</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --cream:#F7F3EE; --mint:#D4EDE4; --mint-deep:#7BC4A0; --mint-dark:#4A9B78;
+  --rose:#F2B8C6; --rose-deep:#E07A96; --clay:#5C4A3A; --clay-light:#8B7260;
+  --white:#FFFFFF; --amber:#F5C97A; --amber-deep:#E8A830;
+  --red-deep:#C0524F;
+  --shadow:8px 8px 24px rgba(92,74,58,0.13),-3px -3px 10px rgba(255,255,255,0.85);
+  --shadow-sm:4px 4px 12px rgba(92,74,58,0.10),-2px -2px 6px rgba(255,255,255,0.8);
+  --shadow-inset:inset 3px 3px 8px rgba(92,74,58,0.10),inset -2px -2px 6px rgba(255,255,255,0.7);
+  --radius:22px; --radius-sm:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--cream);font-family:'Inter',sans-serif;color:var(--clay);min-height:100vh}
+
+/* UPLOAD */
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;position:relative;overflow:hidden}
+.upload-card{background:var(--white);border-radius:32px;box-shadow:var(--shadow);padding:3rem 3.5rem;max-width:520px;width:100%;text-align:center;position:relative;z-index:2}
+.upload-title{font-family:'Nunito',sans-serif;font-size:28px;font-weight:800;color:var(--clay);margin-bottom:8px}
+.upload-subtitle{font-size:14px;color:var(--clay-light);margin-bottom:2rem;line-height:1.5}
+.upload-zone{border:2.5px dashed var(--mint-deep);border-radius:var(--radius);padding:2.5rem 2rem;cursor:pointer;transition:all 0.2s;background:var(--mint);margin-bottom:1.5rem}
+.upload-zone:hover{background:#C5E8DA;border-color:var(--mint-dark)}
+.upload-zone.dragover{background:#B8E2D0;transform:scale(1.01)}
+.upload-icon{font-size:42px;margin-bottom:12px}
+.upload-hint{font-size:13px;color:var(--clay-light);margin-top:8px}
+.upload-btn{background:linear-gradient(135deg,var(--mint-deep),var(--mint-dark));color:white;border:none;border-radius:50px;padding:14px 36px;font-family:'Nunito',sans-serif;font-size:16px;font-weight:700;cursor:pointer;box-shadow:4px 4px 16px rgba(74,155,120,0.35);transition:all 0.2s;width:100%;margin-top:1.5rem}
+.upload-btn:hover{transform:translateY(-2px)}
+#file-input{display:none}
+.ai-dates-section{margin-top:1.5rem;text-align:left}
+.ai-dates-title{font-size:12px;font-weight:600;color:var(--clay-light);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px}
+.ai-dates-list{display:flex;flex-direction:column;gap:6px}
+.ai-date-row{display:flex;gap:8px;align-items:center}
+.ai-date-input,.ai-date-label{flex:1;border:1.5px solid var(--mint-deep);border-radius:10px;padding:7px 12px;font-size:13px;font-family:'Inter',sans-serif;background:var(--cream);color:var(--clay);outline:none}
+.ai-date-label{flex:2}
+.add-date-btn{background:var(--mint);border:none;border-radius:10px;padding:7px 12px;font-size:18px;cursor:pointer;color:var(--mint-dark)}
+.leaf-deco{position:absolute;pointer-events:none;opacity:0.55}
+
+/* DASHBOARD */
+#dashboard{display:none;padding:1.5rem;max-width:1400px;margin:0 auto}
+.dash-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem}
+.dash-title{font-family:'Nunito',sans-serif;font-size:26px;font-weight:800;color:var(--clay)}
+.dash-meta{font-size:13px;color:var(--clay-light);margin-top:2px}
+.header-actions{display:flex;gap:10px;align-items:center}
+.reload-btn{background:var(--white);border:none;border-radius:50px;padding:10px 20px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:600;cursor:pointer;box-shadow:var(--shadow-sm);color:var(--clay);transition:all 0.2s}
+.reload-btn:hover{transform:translateY(-1px)}
+.filter-pill{background:var(--white);border:none;border-radius:50px;padding:8px 18px;font-size:13px;font-weight:500;cursor:pointer;box-shadow:var(--shadow-sm);color:var(--clay-light);transition:all 0.2s;font-family:'Inter',sans-serif}
+.filter-pill.active{background:var(--mint-deep);color:white;box-shadow:4px 4px 12px rgba(123,196,160,0.4)}
+.bento-row{display:grid;gap:16px}
+.card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.25rem 1.5rem;position:relative;overflow:hidden}
+.card-title{font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;color:var(--clay-light);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.kpi-card{border-radius:var(--radius);padding:1.25rem 1.4rem;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.kpi-label{font-size:12px;font-weight:600;color:var(--clay-light);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px}
+.kpi-value{font-family:'Nunito',sans-serif;font-size:36px;font-weight:800;line-height:1;margin-bottom:6px}
+.kpi-sub{font-size:12px;color:var(--clay-light);display:flex;align-items:center;gap:4px}
+.kpi-badge{display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:50px;font-size:11px;font-weight:600}
+.badge-green{background:#C8EDD9;color:var(--mint-dark)}
+.badge-amber{background:#FAEAC8;color:var(--amber-deep)}
+.badge-red{background:#FAD4D4;color:var(--red-deep)}
+.badge-gray{background:#EDE8E0;color:var(--clay-light)}
+.badge-blue{background:#D4E8F0;color:#2E7D9E}
+.alert-box{background:#FFF8F0;border-left:4px solid var(--amber-deep);border-radius:var(--radius-sm);padding:1rem 1.2rem;margin-bottom:10px}
+.alert-box.critical{background:#FFF2F2;border-color:var(--red-deep)}
+.alert-box.good{background:#F0FBF5;border-color:var(--mint-dark)}
+.alert-title{font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;margin-bottom:6px}
+.alert-items{font-size:12.5px;color:var(--clay);line-height:1.7}
+.data-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.data-table th{text-align:left;padding:8px 10px;font-size:11px;font-weight:600;color:var(--clay-light);text-transform:uppercase;letter-spacing:0.04em;border-bottom:2px solid var(--cream)}
+.data-table td{padding:8px 10px;border-bottom:1px solid var(--cream);color:var(--clay);vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--cream)}
+.tab-bar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab-btn{padding:6px 16px;border-radius:50px;border:none;background:var(--cream);font-size:12px;font-weight:500;cursor:pointer;color:var(--clay-light);transition:all 0.18s;font-family:'Inter',sans-serif;box-shadow:var(--shadow-inset)}
+.tab-btn.active{background:var(--mint-deep);color:white;box-shadow:3px 3px 10px rgba(123,196,160,0.4)}
+.table-scroll{overflow-x:auto;max-height:340px;overflow-y:auto}
+.table-scroll::-webkit-scrollbar{width:5px;height:5px}
+.table-scroll::-webkit-scrollbar-track{background:var(--cream);border-radius:3px}
+.table-scroll::-webkit-scrollbar-thumb{background:var(--mint-deep);border-radius:3px}
+.card-leaf{position:absolute;right:-10px;bottom:-10px;opacity:0.12;pointer-events:none;font-size:80px;line-height:1}
+.kpi-card .card-leaf{font-size:60px;opacity:0.18}
+.exclude-panel{background:var(--cream);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:12px;box-shadow:var(--shadow-inset)}
+.exclude-title{font-size:12px;font-weight:600;color:var(--clay-light);margin-bottom:8px}
+.exclude-chips{display:flex;flex-wrap:wrap;gap:6px}
+.exclude-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:50px;font-size:11px;font-weight:500;cursor:pointer;transition:all 0.15s;border:1.5px solid var(--mint-deep);color:var(--mint-dark);background:white}
+.exclude-chip.excluded{background:var(--rose);border-color:var(--rose-deep);color:var(--rose-deep);text-decoration:line-through}
+.partial-badge{display:inline-flex;align-items:center;gap:5px;background:#FEF4E0;color:var(--amber-deep);font-size:11px;font-weight:600;padding:4px 12px;border-radius:50px;margin-left:8px}
+.prog-bar{height:6px;border-radius:6px;background:var(--cream);overflow:hidden;margin-top:4px}
+.prog-fill{height:100%;border-radius:6px;transition:width 0.5s ease}
+.cur-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;flex-shrink:0}
+.section-gap{margin-bottom:16px}
+@media(max-width:900px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.kpi-row{grid-template-columns:1fr};#dashboard{padding:1rem}}
+.source-tabs{display:flex;gap:8px;margin-bottom:1.5rem}
+.source-tab{flex:1;padding:10px 8px;border:2px solid var(--mint-deep);border-radius:var(--radius-sm);background:var(--cream);font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;cursor:pointer;color:var(--clay-light);transition:all 0.2s}
+.source-tab.active{background:var(--mint-deep);color:white;border-color:var(--mint-dark)}
+.gs-url-input{width:100%;border:1.5px solid var(--mint-deep);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;font-family:'Inter',sans-serif;background:var(--cream);color:var(--clay);outline:none;margin-bottom:12px;box-sizing:border-box}
+.gs-url-input:focus{border-color:var(--mint-dark)}
+.gs-code{background:#2D2A26;color:#A8D5B5;border-radius:10px;padding:12px 14px;font-family:monospace;font-size:11px;white-space:pre-wrap;overflow-x:auto;margin:8px 0;text-align:left}
+.gs-steps{text-align:left;font-size:12.5px;color:var(--clay);line-height:1.9;margin:8px 0;padding-left:18px}
+details summary{font-size:13px;font-weight:600;color:var(--mint-dark);cursor:pointer;margin-bottom:6px;user-select:none}
+</style>
+</head>
+<body>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <svg class="leaf-deco" style="top:-30px;left:-40px;width:220px" viewBox="0 0 200 200" fill="none">
+    <ellipse cx="100" cy="100" rx="60" ry="100" fill="#7BC4A0" opacity="0.25" transform="rotate(-30 100 100)"/>
+    <ellipse cx="100" cy="100" rx="30" ry="80" fill="#4A9B78" opacity="0.15" transform="rotate(-30 100 100)"/>
+  </svg>
+  <svg class="leaf-deco" style="bottom:-20px;right:-30px;width:260px" viewBox="0 0 200 200" fill="none">
+    <ellipse cx="100" cy="100" rx="55" ry="95" fill="#F2B8C6" opacity="0.3" transform="rotate(20 100 100)"/>
+  </svg>
+  <div class="upload-card">
+    <div style="font-size:52px;margin-bottom:12px">🌿</div>
+    <div class="upload-title">Дашборд качества</div>
+    <div class="upload-subtitle">Введите почту и пароль для входа</div>
+
+    <!-- Форма входа -->
+    <input type="email" class="gs-url-input" id="user-email" placeholder="Email" autocomplete="email">
+    <input type="password" class="gs-url-input" id="user-password" placeholder="Пароль" style="margin-top:-4px" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter') handleLogin()">
+    <div id="login-error" style="display:none;color:var(--red-deep);font-size:13px;margin-bottom:10px;text-align:left;padding:8px 12px;background:#FFF2F2;border-radius:10px;border-left:3px solid var(--red-deep)"></div>
+    <button class="upload-btn" id="main-login-btn" onclick="handleLogin()">Войти</button>
+
+    <!-- Скрытая секция для загрузки CSV (тестирование / без подключения) -->
+    <div style="margin-top:18px;text-align:center">
+      <span onclick="toggleCsvMode()" style="font-size:12px;color:var(--clay-light);cursor:pointer;opacity:0.55;border-bottom:1px dashed currentColor">Загрузить CSV вручную</span>
+    </div>
+    <div id="csv-admin-section" style="display:none;margin-top:14px;border-top:1.5px dashed var(--mint-deep);padding-top:14px">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon">📂</div>
+        <div style="font-family:'Nunito',sans-serif;font-weight:700;font-size:15px;color:var(--clay)">Перетащите файл сюда</div>
+        <div class="upload-hint">или нажмите чтобы выбрать CSV</div>
+      </div>
+      <input type="file" id="file-input" accept=".csv">
+      <div class="ai-dates-section">
+        <div class="ai-dates-title">📡 Даты запусков ИИ (опционально)</div>
+        <div class="ai-dates-list" id="ai-dates-list">
+          <div class="ai-date-row">
+            <input type="date" class="ai-date-input">
+            <input type="text" class="ai-date-label" placeholder="Описание (напр. УПД+СФ)">
+            <button class="add-date-btn" onclick="removeAiDate(this)">−</button>
+          </div>
+        </div>
+        <button class="add-date-btn" style="margin-top:8px;width:100%;border-radius:10px;font-size:13px;padding:8px" onclick="addAiDate()">+ Добавить дату</button>
+      </div>
+      <button class="upload-btn" style="margin-top:10px;background:linear-gradient(135deg,var(--clay-light),var(--clay))" onclick="document.getElementById('file-input').click()">Загрузить CSV</button>
+    </div>
+  </div>
+
+  <!--
+  ═══════════════════════════════════════════════════════════
+  КОД ДЛЯ GOOGLE APPS SCRIPT (вставить в Расширения → Apps Script)
+  Лист «Доступ» должен иметь столбцы: email | пароль | имя | роль
+  ═══════════════════════════════════════════════════════════
+
+  function doGet(e) {
+    var email    = ((e && e.parameter && e.parameter.email)    || '').toLowerCase().trim();
+    var password = ((e && e.parameter && e.parameter.password) || '').trim();
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    var accessSheet = ss.getSheetByName('Доступ');
+    if (!accessSheet)
+      return jsonResp({authorized: false, error: 'Лист «Доступ» не найден'});
+
+    var accessData = accessSheet.getDataRange().getValues();
+    var headers = accessData[0].map(function(h) { return String(h).toLowerCase().trim(); });
+    var emailCol    = headers.indexOf('email');
+    var passwordCol = headers.indexOf('пароль');
+    var nameCol     = headers.indexOf('имя');
+    var roleCol     = headers.indexOf('роль');
+
+    if (emailCol === -1 || !email)
+      return jsonResp({authorized: false, error: 'Неверный запрос'});
+
+    var found = null;
+    for (var i = 1; i < accessData.length; i++) {
+      if (String(accessData[i][emailCol]).toLowerCase().trim() === email) {
+        found = accessData[i]; break;
+      }
+    }
+    if (!found)
+      return jsonResp({authorized: false, error: 'Неверный email или пароль'});
+
+    if (passwordCol !== -1) {
+      var storedPwd = String(found[passwordCol]).trim();
+      if (storedPwd && storedPwd !== password)
+        return jsonResp({authorized: false, error: 'Неверный email или пароль'});
+    }
+
+    var userName = nameCol !== -1 ? found[nameCol] : email;
+    var userRole = roleCol !== -1 ? found[roleCol] : '';
+
+    var dataSheet = null;
+    var sheets = ss.getSheets();
+    for (var j = 0; j < sheets.length; j++) {
+      if (sheets[j].getName() !== 'Доступ') { dataSheet = sheets[j]; break; }
+    }
+    if (!dataSheet)
+      return jsonResp({authorized: false, error: 'Лист с данными не найден'});
+
+    var data = dataSheet.getDataRange().getValues();
+    var csv = data.map(function(row) {
+      return row.map(function(cell) {
+        var s = String(cell);
+        if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
+          return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }).join(',');
+    }).join('\r\n');
+
+    return jsonResp({
+      authorized: true,
+      user: {name: String(userName), role: String(userRole), email: email},
+      csv: csv
+    });
+  }
+
+  function jsonResp(obj) {
+    return ContentService.createTextOutput(JSON.stringify(obj))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  Настройка развёртывания:
+  1. Развернуть → Новое развёртывание
+  2. Тип: Веб-приложение, Выполнять как: Я, Доступ: Все (в т.ч. анонимные)
+  3. Скопировать URL вида …/exec и вставить в SHEETS_URL ниже в JS
+  ═══════════════════════════════════════════════════════════
+  -->
+</div>
+
+<!-- DASHBOARD (статичная структура, контент заполняется JS) -->
+<div id="dashboard">
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">🌿 Качество операторов</div>
+      <div class="dash-meta" id="dash-meta"></div>
+    </div>
+    <div class="header-actions">
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="font-size:12px;color:var(--clay-light)">Показать:</span>
+        <button class="filter-pill active" id="pill-active" onclick="setStatusFilter('active',this)">Работающие</button>
+        <button class="filter-pill" id="pill-all" onclick="setStatusFilter('all',this)">Все</button>
+      </div>
+      <div id="current-user-info" style="display:none;font-size:13px;color:var(--clay-light);background:var(--cream);border-radius:50px;padding:6px 14px;box-shadow:var(--shadow-inset)"></div>
+      <button class="reload-btn" id="refresh-data-btn" onclick="refreshData()" style="display:none">🔄 Обновить данные</button>
+      <button class="reload-btn" onclick="goBack()">↩ Выйти</button>
+    </div>
+  </div>
+
+  <div id="alerts-section" style="margin-bottom:16px"></div>
+  <div id="forecast-section" style="margin-bottom:16px"></div>
+
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <div class="bento-row" style="grid-template-columns:2fr 1fr;margin-bottom:16px">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="card-title">Динамика % критических ошибок</div>
+        <div id="partial-warn"></div>
+      </div>
+      <div class="exclude-panel">
+        <div class="exclude-title">Исключить из расчёта:</div>
+        <div class="exclude-chips" id="exclude-chips"></div>
+        <div style="margin-top:8px;font-size:11px;color:var(--clay-light)" id="cleaned-pct-line"></div>
+      </div>
+      <div style="position:relative;height:220px"><canvas id="trend-chart"></canvas></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title">KPI отдела</div>
+      <div id="kpi-band-section"></div>
+      <div class="card-title" style="margin-top:4px">Топ кураторов</div>
+      <div id="curator-mini-rank"></div>
+    </div>
+  </div>
+
+  <div class="card section-gap">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <div class="card-title">Матрица кураторов × месяц</div>
+      <div style="font-size:11px;color:var(--clay-light)">Нажмите на строку для детализации группы</div>
+    </div>
+    <div class="table-scroll" id="curator-matrix-wrap"></div>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-title" style="margin-bottom:12px">Операторы</div>
+    <div class="tab-bar">
+      <button class="tab-btn active" id="op-tab-worse" onclick="switchOpTab('worse',this)">📈 Ухудшились</button>
+      <button class="tab-btn" id="op-tab-chronic" onclick="switchOpTab('chronic',this)">🔴 Хроники</button>
+      <button class="tab-btn" id="op-tab-better" onclick="switchOpTab('better',this)">✅ Улучшились</button>
+      <button class="tab-btn" id="op-tab-redflags" onclick="switchOpTab('redflags',this)">🚩 Ред флаги</button>
+      <button class="tab-btn" id="op-tab-cohort" onclick="switchOpTab('cohort',this)">📊 Когорта BEGINNER</button>
+    </div>
+    <div id="op-tab-content" class="table-scroll"></div>
+  </div>
+
+  <!-- TOP ERRORS — full width card with comparison -->
+  <div class="card section-gap">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="card-title">Топ критических ошибок</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="tab-btn active" id="err-mode-single" onclick="setErrMode('single',this)">Один период</button>
+        <button class="tab-btn" id="err-mode-compare" onclick="setErrMode('compare',this)">Сравнение</button>
+      </div>
+    </div>
+
+    <!-- SINGLE MODE controls -->
+    <div id="err-single-controls" style="margin-bottom:12px">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="err-tab-all" onclick="switchErrPeriod('all',this)">Весь период</button>
+        <button class="tab-btn" id="err-tab-month" onclick="switchErrPeriod('month',this)">Месяц</button>
+        <button class="tab-btn" id="err-tab-week" onclick="switchErrPeriod('week',this)">Неделя</button>
+        <button class="tab-btn" id="err-tab-day" onclick="switchErrPeriod('day',this)">По дням</button>
+      </div>
+      <div id="err-single-selector" style="display:none;margin-top:8px;gap:8px;align-items:center">
+        <select id="err-single-select" onchange="onErrSingleSelect()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--cream);color:var(--clay);outline:none"></select>
+      </div>
+    </div>
+
+    <!-- COMPARE MODE controls -->
+    <div id="err-compare-controls" style="display:none;margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:var(--cream);border-radius:var(--radius-sm);padding:10px 14px;box-shadow:var(--shadow-inset)">
+          <div style="font-size:11px;font-weight:600;color:var(--clay-light);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em">Период А</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="err-cmp-type-a" onchange="onErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none">
+              <option value="month">Месяц</option>
+              <option value="week">Неделя</option>
+              <option value="all">Весь период</option>
+            </select>
+            <select id="err-cmp-val-a" onchange="onErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none;flex:1"></select>
+          </div>
+        </div>
+        <div style="background:var(--cream);border-radius:var(--radius-sm);padding:10px 14px;box-shadow:var(--shadow-inset)">
+          <div style="font-size:11px;font-weight:600;color:var(--clay-light);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em">Период Б</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="err-cmp-type-b" onchange="onErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none">
+              <option value="month">Месяц</option>
+              <option value="week">Неделя</option>
+              <option value="all">Весь период</option>
+            </select>
+            <select id="err-cmp-val-b" onchange="onErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none;flex:1"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="position:relative;height:260px"><canvas id="err-chart" role="img" aria-label="Топ критических ошибок"></canvas></div>
+    <div id="err-compare-legend" style="display:none;margin-top:10px;font-size:12px;color:var(--clay-light);display:flex;gap:16px;flex-wrap:wrap"></div>
+  </div>
+
+  <!-- CURATOR ERRORS — full width -->
+  <div class="card section-gap">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="card-title">Топ ошибок по кураторам</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="tab-btn active" id="cur-err-mode-single" onclick="setCurErrMode('single',this)">Один период</button>
+        <button class="tab-btn" id="cur-err-mode-compare" onclick="setCurErrMode('compare',this)">Сравнение</button>
+      </div>
+    </div>
+
+    <!-- curator selector -->
+    <div style="margin-bottom:12px">
+      <div class="tab-bar" id="curator-err-tabs"></div>
+    </div>
+
+    <!-- SINGLE controls -->
+    <div id="cur-err-single-controls" style="margin-bottom:12px">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="cur-err-tab-all" onclick="switchCurErrPeriod('all',this)">Весь период</button>
+        <button class="tab-btn" id="cur-err-tab-month" onclick="switchCurErrPeriod('month',this)">Месяц</button>
+        <button class="tab-btn" id="cur-err-tab-week" onclick="switchCurErrPeriod('week',this)">Неделя</button>
+        <button class="tab-btn" id="cur-err-tab-day" onclick="switchCurErrPeriod('day',this)">По дням</button>
+      </div>
+      <div id="cur-err-single-selector" style="display:none;margin-top:8px">
+        <select id="cur-err-single-select" onchange="onCurErrSingleSelect()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--cream);color:var(--clay);outline:none"></select>
+      </div>
+    </div>
+
+    <!-- COMPARE controls -->
+    <div id="cur-err-compare-controls" style="display:none;margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:var(--cream);border-radius:var(--radius-sm);padding:10px 14px;box-shadow:var(--shadow-inset)">
+          <div style="font-size:11px;font-weight:600;color:var(--clay-light);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em">Период А</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="cur-cmp-type-a" onchange="onCurErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none">
+              <option value="month">Месяц</option>
+              <option value="week">Неделя</option>
+              <option value="all">Весь период</option>
+            </select>
+            <select id="cur-cmp-val-a" onchange="onCurErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none;flex:1"></select>
+          </div>
+        </div>
+        <div style="background:var(--cream);border-radius:var(--radius-sm);padding:10px 14px;box-shadow:var(--shadow-inset)">
+          <div style="font-size:11px;font-weight:600;color:var(--clay-light);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em">Период Б</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="cur-cmp-type-b" onchange="onCurErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none">
+              <option value="month">Месяц</option>
+              <option value="week">Неделя</option>
+              <option value="all">Весь период</option>
+            </select>
+            <select id="cur-cmp-val-b" onchange="onCurErrCompareChange()" style="border:1.5px solid var(--mint-deep);border-radius:10px;padding:6px 12px;font-size:13px;background:var(--white);color:var(--clay);outline:none;flex:1"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="curator-err-content" class="table-scroll" style="max-height:300px"></div>
+  </div>
+
+  <div class="bento-row" style="grid-template-columns:1fr 1fr;margin-bottom:16px">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">Аномалии выборки</div>
+      <div id="anomalies-content" class="table-scroll" style="max-height:280px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">Паттерн по дням недели</div>
+      <div style="position:relative;height:200px"><canvas id="dow-chart"></canvas></div>
+      <div id="dow-insight" style="font-size:12px;color:var(--clay-light);margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div class="card" id="op-detail-card" style="display:none;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="card-title" id="op-detail-title">Детализация</div>
+      <button onclick="document.getElementById('op-detail-card').style.display='none'" style="background:var(--cream);border:none;border-radius:50px;padding:6px 14px;cursor:pointer;font-size:12px;color:var(--clay-light)">✕ Закрыть</button>
+    </div>
+    <div id="op-detail-content"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GLOBALS
+// ============================================================
+let RAW = [];
+let AI_DATES = [];
+let STATUS_FILTER = 'active';
+let EXCLUDED_ERRORS = new Set();
+let CHART_TREND = null;
+let CHART_ERR = null;
+let CHART_DOW = null;
+
+const CURATOR_COLORS = ['#7BC4A0','#F2B8C6','#F5C97A','#A8D5E8','#C8B4E8','#F5A87A','#B8D4A0','#E8C4A8'];
+const KPI_ZONES = [
+  {label:'Идеал',max:2.4,color:'#4A9B78',bg:'#C8EDD9',perf:'120%+'},
+  {label:'Макс',max:2.6,color:'#5BAA84',bg:'#D4EDE4',perf:'120%'},
+  {label:'Средний',max:3.0,color:'#E8A830',bg:'#FAEAC8',perf:'100%'},
+  {label:'Низкий',max:3.5,color:'#E07A60',bg:'#FAE0D4',perf:'90%'},
+  {label:'Недопустимый',max:999,color:'#C0524F',bg:'#FAD4D4',perf:'0%'},
+];
+const DAYS_RU = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const MONTH_NAMES = ['','янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const TECHNICAL = ['observerrei@gmail.com','opekunov.sergei37@gmail.com','demongb@gmail.com',
+  'vreymer@entera.pro','gorbachev.rtm@gmail.com','gorbachev.rtm+releaser@gmail.com',
+  'mackapaq@gmail.com','lenockaulanova@gmail.com','ksilavs@entera.pro'];
+
+// ============================================================
+// UPLOAD
+// ============================================================
+function addAiDate() {
+  const list = document.getElementById('ai-dates-list');
+  const row = document.createElement('div');
+  row.className = 'ai-date-row';
+  row.innerHTML = `<input type="date" class="ai-date-input"><input type="text" class="ai-date-label" placeholder="Описание"><button class="add-date-btn" onclick="removeAiDate(this)">−</button>`;
+  list.appendChild(row);
+}
+function removeAiDate(btn) {
+  const list = document.getElementById('ai-dates-list');
+  if (list.children.length > 1) btn.parentElement.remove();
+}
+function collectAiDates() {
+  AI_DATES = [];
+  document.querySelectorAll('.ai-date-row').forEach(r => {
+    const d = r.querySelector('.ai-date-input').value;
+    const l = r.querySelector('.ai-date-label').value;
+    if (d) AI_DATES.push({date:d, label:l||'Запуск ИИ'});
+  });
+}
+
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+function loadFile(file) {
+  collectAiDates();
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: result => { RAW = parseData(result.data); renderAll(); }
+  });
+}
+
+// ============================================================
+// PARSE
+// ============================================================
+function parseData(rows) {
+  return rows.map(r => {
+    const dateStr = r['Дата'] || '';
+    const parts = dateStr.split('.');
+    let date = null;
+    if (parts.length === 3) date = new Date(+parts[2], +parts[1]-1, +parts[0]);
+    const checked = parseFloat(r['Количество проверенных документов']) || 0;
+    const crit = parseFloat(r['Количество документов с крит ошибками']) || 0;
+    const processed = parseFloat(r['Количество обработанных документов']) || 0;
+    return {
+      date, month: date ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}` : null,
+      dow: date ? date.getDay() : null,
+      email: (r['Оператор мейл']||'').trim().toLowerCase(),
+      name: r['Оператор ФИО']||'',
+      grade: r['Грейд']||'',
+      processed, checked, crit,
+      curator: (r['Куратор']||'').trim().toLowerCase(),
+      docType: r['Тип документа']||'',
+      errType: r['Тип ошибки']||'',
+      status: r['Статус']||'Работает',
+      begDate: r['Дата перевода в BEGINNER после новичка']||'',
+      week: r['Неделя']?String(+r['Неделя']):null,
+    };
+  }).filter(r => r.date && r.month);
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function pct(crit, checked) { return checked > 0 ? (crit/checked*100) : null; }
+function getMonths(rows) { return [...new Set(rows.map(r=>r.month).filter(Boolean))].sort(); }
+function getMainCurators() {
+  const counts = {};
+  RAW.forEach(r => { counts[r.curator]=(counts[r.curator]||0)+1; });
+  return Object.keys(counts).filter(c => counts[c]>=200 && !TECHNICAL.includes(c)).sort();
+}
+function getActiveOps() {
+  const last = {};
+  RAW.forEach(r => { if (!last[r.email]||r.date>last[r.email].date) last[r.email]={date:r.date,status:r.status}; });
+  const s = new Set();
+  Object.keys(last).forEach(e => { if (last[e].status!=='Уволен') s.add(e); });
+  return s;
+}
+function getData() {
+  const curators = getMainCurators();
+  let d = RAW.filter(r => curators.includes(r.curator));
+  if (STATUS_FILTER==='active') { const ao = getActiveOps(); d = d.filter(r=>ao.has(r.email)); }
+  return d;
+}
+function getLastGrade(email) {
+  const rows = RAW.filter(r=>r.email===email).sort((a,b)=>b.date-a.date);
+  return rows.length ? rows[0].grade : '';
+}
+function getKpiZone(p) {
+  if (p===null) return KPI_ZONES[4];
+  for (const z of KPI_ZONES) if (p<=z.max) return z;
+  return KPI_ZONES[4];
+}
+function groupByOp(rows) {
+  const m = {};
+  rows.forEach(r => {
+    if (!m[r.email]) m[r.email]={email:r.email,name:r.name,curator:r.curator,checked:0,crit:0};
+    m[r.email].checked+=r.checked; m[r.email].crit+=r.crit;
+  });
+  return m;
+}
+function monthLabel(m) {
+  const [y,mo]=m.split('-');
+  return MONTH_NAMES[+mo]+' '+y.slice(2);
+}
+
+// ============================================================
+// MAIN RENDER
+// ============================================================
+function renderAll() {
+  const data = getData();
+  const months = getMonths(data);
+  const curMonth = months[months.length-1];
+  const prevMonth = months.length>1 ? months[months.length-2] : null;
+  const curRows = data.filter(r=>r.month===curMonth);
+  const lastDate = curRows.reduce((a,b)=>b.date>a?b.date:a, new Date(0));
+  const isPartial = lastDate.getDate() < 25;
+
+  // Meta
+  document.getElementById('dash-meta').innerHTML =
+    `Данные: ${months[0]} — ${curMonth}${isPartial?` <span class="partial-badge">⏳ по ${lastDate.getDate()} числа</span>`:''} · ${[...new Set(data.map(r=>r.email))].length} операторов · ${getMainCurators().length} кураторов`;
+
+  renderKPIs(data, curMonth, prevMonth, isPartial);
+  renderAlerts(data, curMonth, prevMonth);
+  if (isPartial) renderForecast(data, curMonth, lastDate);
+  renderExcludeChips(data);
+  renderTrendChart(data, months);
+  renderKPIBand(data, curMonth);
+  renderCuratorMiniRank(data, curMonth);
+  renderCuratorMatrix(data, months);
+  renderOpTab('worse', data, curMonth, prevMonth);
+  renderErrorChart(data, 'all', '');
+  renderCuratorErrTabs(data, curMonth);
+  renderAnomalies(data);
+  renderDOWChart(data);
+  if (isPartial) document.getElementById('partial-warn').innerHTML = `<span class="partial-badge">⏳ Данные по ${lastDate.getDate()} числа</span>`;
+}
+
+function rebuildCharts() {
+  if (CHART_TREND) { CHART_TREND.destroy(); CHART_TREND=null; }
+  if (CHART_ERR) { CHART_ERR.destroy(); CHART_ERR=null; }
+  if (CHART_DOW) { CHART_DOW.destroy(); CHART_DOW=null; }
+  renderAll();
+}
+
+// ============================================================
+// KPI CARDS
+// ============================================================
+function renderKPIs(data, curMonth, prevMonth, isPartial) {
+  const cur = data.filter(r=>r.month===curMonth);
+  const prev = prevMonth ? data.filter(r=>r.month===prevMonth) : [];
+  const curPct = pct(cur.reduce((s,r)=>s+r.crit,0), cur.reduce((s,r)=>s+r.checked,0));
+  const prevPct = pct(prev.reduce((s,r)=>s+r.crit,0), prev.reduce((s,r)=>s+r.checked,0));
+  const zone = getKpiZone(curPct);
+  const delta = (curPct!==null && prevPct!==null) ? (curPct-prevPct) : null;
+  const opCur = groupByOp(cur);
+  const redFlags = Object.values(opCur).filter(o=>o.checked>=5&&pct(o.crit,o.checked)>5).length;
+  let bestCur='', bestPct=999;
+  getMainCurators().forEach(c=>{
+    const cd=cur.filter(r=>r.curator===c);
+    const ch=cd.reduce((s,r)=>s+r.checked,0), cr=cd.reduce((s,r)=>s+r.crit,0);
+    const p=pct(cr,ch);
+    if (p!==null&&p<bestPct&&ch>20){bestPct=p;bestCur=c;}
+  });
+  const deltaHtml = delta!==null ? `<span class="kpi-badge ${delta>0?'badge-red':'badge-green'}">${delta>0?'↑':'↓'} ${Math.abs(delta).toFixed(2)}pp</span>` : '';
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi-card" style="background:${zone.bg}">
+      <div class="kpi-label">% крит ошибок ${isPartial?'(неполный мес.)':''}</div>
+      <div class="kpi-value" style="color:${zone.color}">${curPct!==null?curPct.toFixed(2)+'%':'—'}</div>
+      <div class="kpi-sub">${deltaHtml}<span>vs прошлый месяц</span></div>
+      <div style="margin-top:8px"><span class="kpi-badge" style="background:white;color:${zone.color};border:1.5px solid ${zone.color}">${zone.perf} · ${zone.label}</span></div>
+      <div class="card-leaf">🌿</div>
+    </div>
+    <div class="kpi-card" style="background:var(--white)">
+      <div class="kpi-label">Прошлый месяц</div>
+      <div class="kpi-value" style="color:var(--clay)">${prevPct!==null?prevPct.toFixed(2)+'%':'—'}</div>
+      <div class="kpi-sub">${prevMonth||''}</div>
+      <div class="card-leaf">🍃</div>
+    </div>
+    <div class="kpi-card" style="background:#FDF0F4">
+      <div class="kpi-label">🚩 Ред флаги</div>
+      <div class="kpi-value" style="color:var(--red-deep)">${redFlags}</div>
+      <div class="kpi-sub">операторов с % > 5 тек. мес.</div>
+      <div class="card-leaf">🌸</div>
+    </div>
+    <div class="kpi-card" style="background:var(--mint)">
+      <div class="kpi-label">🏆 Лучший куратор</div>
+      <div class="kpi-value" style="color:var(--mint-dark);font-size:20px;padding-top:6px">${bestCur.split('@')[0]}</div>
+      <div class="kpi-sub">${bestPct<999?bestPct.toFixed(2)+'% крит':''}</div>
+      <div class="card-leaf">🌱</div>
+    </div>`;
+}
+
+// ============================================================
+// ALERTS
+// ============================================================
+function renderAlerts(data, curMonth, prevMonth) {
+  const el = document.getElementById('alerts-section');
+  const alerts = [];
+  const cur = data.filter(r=>r.month===curMonth);
+  const prev = prevMonth?data.filter(r=>r.month===prevMonth):[];
+
+  // Кураторы с ростом
+  const worseC = [];
+  getMainCurators().forEach(c=>{
+    const cd=cur.filter(r=>r.curator===c), pd=prev.filter(r=>r.curator===c);
+    const cp=pct(cd.reduce((s,r)=>s+r.crit,0),cd.reduce((s,r)=>s+r.checked,0));
+    const pp=pct(pd.reduce((s,r)=>s+r.crit,0),pd.reduce((s,r)=>s+r.checked,0));
+    if (cp!==null&&pp!==null&&(cp-pp)>0.5) worseC.push(`${c.split('@')[0]} (+${(cp-pp).toFixed(2)}pp → ${cp.toFixed(2)}%)`);
+  });
+  if (worseC.length) alerts.push({type:'warn',title:'⚠ Кураторы с ростом % в текущем месяце',items:worseC});
+
+  // Хроники
+  const opMonths = {};
+  data.forEach(r=>{
+    if (!opMonths[r.email]) opMonths[r.email]={};
+    if (!opMonths[r.email][r.month]) opMonths[r.email][r.month]={checked:0,crit:0,name:r.name,curator:r.curator};
+    opMonths[r.email][r.month].checked+=r.checked; opMonths[r.email][r.month].crit+=r.crit;
+  });
+  const chronic = [];
+  Object.keys(opMonths).forEach(email=>{
+    const ms=Object.keys(opMonths[email]);
+    const bad=ms.filter(m=>{const o=opMonths[email][m];return o.checked>=3&&pct(o.crit,o.checked)>5;});
+    if (bad.length>=3){
+      const grade=getLastGrade(email);
+      if (['BEGINNER','Оператор А'].includes(grade)){
+        const last=opMonths[email][ms.sort().pop()];
+        chronic.push(`${last.name} (${last.curator.split('@')[0]}, ${bad.length} мес.)`);
+      }
+    }
+  });
+  if (chronic.length) alerts.push({type:'critical',title:`🔴 Хроники (3+ месяца > 5%): ${chronic.length} операторов`,items:chronic.slice(0,8)});
+
+  // Улучшились
+  const improved = [];
+  const opCur=groupByOp(cur), opPrev=groupByOp(prev);
+  Object.keys(opPrev).forEach(email=>{
+    const pp=pct(opPrev[email].crit,opPrev[email].checked);
+    const cp=opCur[email]?pct(opCur[email].crit,opCur[email].checked):null;
+    if (pp>5&&cp===0&&opCur[email]&&opCur[email].checked>=10) improved.push(opPrev[email].name);
+  });
+  if (improved.length) alerts.push({type:'good',title:`✅ Исправились в текущем месяце: ${improved.length}`,items:improved.slice(0,6)});
+
+  el.innerHTML = alerts.map(a=>`
+    <div class="alert-box ${a.type==='critical'?'critical':a.type==='good'?'good':''}">
+      <div class="alert-title">${a.title}</div>
+      <div class="alert-items">${a.items.join(' · ')}</div>
+    </div>`).join('');
+}
+
+// ============================================================
+// FORECAST
+// ============================================================
+function renderForecast(data, curMonth, lastDate) {
+  const cur = data.filter(r=>r.month===curMonth);
+  const days = lastDate.getDate();
+  const daysInMonth = new Date(lastDate.getFullYear(), lastDate.getMonth()+1, 0).getDate();
+  const curChecked = cur.reduce((s,r)=>s+r.checked,0);
+  const curCrit = cur.reduce((s,r)=>s+r.crit,0);
+  const fChecked = Math.round(curChecked/days*daysInMonth);
+  const fCrit = Math.round(curCrit/days*daysInMonth);
+  const fPct = pct(fCrit, fChecked);
+  const zone = getKpiZone(fPct);
+  document.getElementById('forecast-section').innerHTML = `
+    <div class="alert-box" style="background:${zone.bg};border-color:${zone.color}">
+      <div class="alert-title" style="color:${zone.color}">📈 Прогноз на конец месяца</div>
+      <div class="alert-items">При текущем темпе (${days} дней): прогноз <strong>${fPct?.toFixed(2)}%</strong> — ${zone.label} · ${zone.perf}. Ожидается ~${fChecked.toLocaleString('ru')} проверок.</div>
+    </div>`;
+}
+
+// ============================================================
+// EXCLUDE CHIPS
+// ============================================================
+function renderExcludeChips(data) {
+  const freq={};
+  data.forEach(r=>{ if(r.errType&&r.crit>0) freq[r.errType]=(freq[r.errType]||0)+r.crit; });
+  const top=Object.keys(freq).sort((a,b)=>freq[b]-freq[a]).slice(0,8);
+  document.getElementById('exclude-chips').innerHTML = top.map(t=>`
+    <span class="exclude-chip ${EXCLUDED_ERRORS.has(t)?'excluded':''}" onclick="toggleExclude('${t.replace(/'/g,"\\'").replace(/"/g,'&quot;')}')">
+      ${EXCLUDED_ERRORS.has(t)?'✕ ':''}${t}
+    </span>`).join('');
+  updateCleanedPct(data);
+}
+function toggleExclude(errType) {
+  if (EXCLUDED_ERRORS.has(errType)) EXCLUDED_ERRORS.delete(errType);
+  else EXCLUDED_ERRORS.add(errType);
+  const data=getData();
+  renderExcludeChips(data);
+  if (CHART_TREND){CHART_TREND.destroy();CHART_TREND=null;}
+  renderTrendChart(data, getMonths(data));
+  if (CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  renderErrorChart(data,'all');
+}
+function updateCleanedPct(data) {
+  const el=document.getElementById('cleaned-pct-line');
+  if (EXCLUDED_ERRORS.size===0){el.innerHTML='';return;}
+  const months=getMonths(data); const curMonth=months[months.length-1];
+  const cur=data.filter(r=>r.month===curMonth);
+  const totalChecked=cur.reduce((s,r)=>s+r.checked,0);
+  const totalCrit=cur.reduce((s,r)=>s+r.crit,0);
+  const excCrit=cur.filter(r=>EXCLUDED_ERRORS.has(r.errType)).reduce((s,r)=>s+r.crit,0);
+  const cleaned=pct(totalCrit-excCrit,totalChecked);
+  el.innerHTML=`Очищенный % (без ${[...EXCLUDED_ERRORS].join(', ')}): <strong>${cleaned!==null?cleaned.toFixed(2)+'%':'—'}</strong> (убрали ${excCrit} ошибок)`;
+}
+
+// ============================================================
+// TREND CHART
+// ============================================================
+function renderTrendChart(data, months) {
+  const canvas = document.getElementById('trend-chart');
+  if (!canvas) return;
+  if (CHART_TREND){CHART_TREND.destroy();CHART_TREND=null;}
+
+  const aiMarkers={};
+  AI_DATES.forEach(ai=>{
+    const d=new Date(ai.date);
+    const m=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if(!aiMarkers[m]) aiMarkers[m]=[];
+    aiMarkers[m].push(ai.label);
+  });
+
+  const labels = months.map(m => monthLabel(m)+(aiMarkers[m]?' 🤖':''));
+
+  const overallData = months.map(m=>{
+    const md=data.filter(r=>r.month===m&&!EXCLUDED_ERRORS.has(r.errType));
+    return pct(md.reduce((s,r)=>s+r.crit,0),md.reduce((s,r)=>s+r.checked,0));
+  });
+
+  const curators = getMainCurators();
+  const curatorDs = curators.map((c,i)=>({
+    label: c.split('@')[0],
+    data: months.map(m=>{
+      const md=data.filter(r=>r.month===m&&r.curator===c&&!EXCLUDED_ERRORS.has(r.errType));
+      return pct(md.reduce((s,r)=>s+r.crit,0),md.reduce((s,r)=>s+r.checked,0));
+    }),
+    borderColor: CURATOR_COLORS[i%CURATOR_COLORS.length],
+    backgroundColor:'transparent', borderWidth:1.5, pointRadius:3, tension:0.2, spanGaps:true,
+  }));
+
+  CHART_TREND = new Chart(canvas, {
+    type:'line',
+    data:{labels, datasets:[
+      {label:'Весь отдел',data:overallData,borderColor:'#5C4A3A',backgroundColor:'transparent',
+       borderWidth:3,pointRadius:5,tension:0.2,spanGaps:true,
+       pointBackgroundColor:overallData.map(v=>getKpiZone(v).color)},
+      ...curatorDs,
+      {label:'Идеал 2.4%',data:months.map(()=>2.4),borderColor:'#4A9B78',borderDash:[4,3],borderWidth:1,pointRadius:0,fill:false},
+      {label:'Макс 2.6%',data:months.map(()=>2.6),borderColor:'#E8A830',borderDash:[4,3],borderWidth:1,pointRadius:0,fill:false},
+      {label:'Край 3.5%',data:months.map(()=>3.5),borderColor:'#C0524F',borderDash:[4,3],borderWidth:1,pointRadius:0,fill:false},
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{position:'bottom',labels:{font:{size:10,family:'Inter'},boxWidth:12,padding:10,
+          filter:item=>!['Идеал 2.4%','Макс 2.6%','Край 3.5%'].includes(item.label)}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y!==null?ctx.parsed.y.toFixed(2)+'%':'—'}`}}
+      },
+      scales:{
+        y:{ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},
+        x:{ticks:{font:{size:10}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+// ============================================================
+// KPI BAND + CURATOR RANK
+// ============================================================
+function renderKPIBand(data, curMonth) {
+  const cur=data.filter(r=>r.month===curMonth);
+  const p=pct(cur.reduce((s,r)=>s+r.crit,0),cur.reduce((s,r)=>s+r.checked,0));
+  const zone=getKpiZone(p);
+  document.getElementById('kpi-band-section').innerHTML = KPI_ZONES.map(z=>{
+    const active=zone.label===z.label;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:${active?z.bg:'transparent'};margin-bottom:4px;${active?'box-shadow:var(--shadow-inset)':''}">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:10px;height:10px;border-radius:50%;background:${z.color}"></div>
+        <span style="font-size:12px;font-weight:${active?700:400};color:${active?z.color:'var(--clay-light)'}">${z.label}</span>
+      </div>
+      <span style="font-size:11px;color:${active?z.color:'var(--clay-light)'}">${z.max<999?'≤'+z.max+'%':'>3.5%'} · ${z.perf}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderCuratorMiniRank(data, curMonth) {
+  const ranks = getMainCurators().map((c,i)=>{
+    const cd=data.filter(r=>r.month===curMonth&&r.curator===c);
+    const p=pct(cd.reduce((s,r)=>s+r.crit,0),cd.reduce((s,r)=>s+r.checked,0));
+    return {name:c.split('@')[0],p,color:CURATOR_COLORS[i%CURATOR_COLORS.length]};
+  }).filter(r=>r.p!==null).sort((a,b)=>a.p-b.p);
+  document.getElementById('curator-mini-rank').innerHTML = ranks.map(r=>{
+    const z=getKpiZone(r.p);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="cur-dot" style="background:${r.color}"></div>
+        <span style="font-size:12px">${r.name}</span>
+      </div>
+      <span class="kpi-badge" style="background:${z.bg};color:${z.color}">${r.p.toFixed(2)}%</span>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// CURATOR MATRIX
+// ============================================================
+function renderCuratorMatrix(data, months) {
+  const curators = getMainCurators();
+  const header = `<tr><th>Куратор</th>${months.map(m=>`<th>${monthLabel(m)}</th>`).join('')}<th>Тренд</th></tr>`;
+  const rows = curators.map((c,i)=>{
+    const cells = months.map(m=>{
+      const cd=data.filter(r=>r.month===m&&r.curator===c);
+      const p=pct(cd.reduce((s,r)=>s+r.crit,0),cd.reduce((s,r)=>s+r.checked,0));
+      if (p===null) return '<td style="text-align:center;color:var(--clay-light)">—</td>';
+      const z=getKpiZone(p);
+      return `<td style="text-align:center"><span class="kpi-badge" style="background:${z.bg};color:${z.color}">${p.toFixed(2)}%</span></td>`;
+    }).join('');
+    const lastMs=months.slice(-3);
+    const pts=lastMs.map(m=>{
+      const cd=data.filter(r=>r.month===m&&r.curator===c);
+      return pct(cd.reduce((s,r)=>s+r.crit,0),cd.reduce((s,r)=>s+r.checked,0));
+    }).filter(v=>v!==null);
+    let trendHtml='—';
+    if (pts.length>=2){
+      const d=pts[pts.length-1]-pts[0];
+      trendHtml=`<span style="color:${d>0.3?'var(--red-deep)':d<-0.3?'var(--mint-dark)':'var(--clay-light)'};font-weight:600">${d>0.3?'↑':d<-0.3?'↓':'→'} ${Math.abs(d).toFixed(2)}pp</span>`;
+    }
+    return `<tr style="cursor:pointer" onclick="showCuratorDetail('${c}')">
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="cur-dot" style="background:${CURATOR_COLORS[i%CURATOR_COLORS.length]}"></div>${c.split('@')[0]}</div></td>
+      ${cells}<td style="text-align:center">${trendHtml}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('curator-matrix-wrap').innerHTML = `<table class="data-table"><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+// ============================================================
+// OPERATOR TABS
+// ============================================================
+function switchOpTab(type, btn) {
+  document.querySelectorAll('[id^="op-tab-"]').forEach(b=>b.classList.remove('active'));
+  const target=document.getElementById('op-tab-'+type);
+  if (target) target.classList.add('active');
+  const data=getData(); const months=getMonths(data);
+  renderOpTab(type, data, months[months.length-1], months.length>1?months[months.length-2]:null);
+}
+
+function renderOpTab(type, data, curMonth, prevMonth) {
+  const el=document.getElementById('op-tab-content');
+  const CHECK=['BEGINNER','Оператор А'];
+  const cur=data.filter(r=>r.month===curMonth);
+  const prev=prevMonth?data.filter(r=>r.month===prevMonth):[];
+  const opCur=groupByOp(cur), opPrev=groupByOp(prev);
+  const allEmails=[...new Set(data.map(r=>r.email))];
+
+  if (type==='worse') {
+    const rows=allEmails.map(email=>{
+      const grade=getLastGrade(email);
+      if (!CHECK.includes(grade)) return null;
+      const cp=opCur[email]?pct(opCur[email].crit,opCur[email].checked):null;
+      const pp=opPrev[email]?(pct(opPrev[email].crit,opPrev[email].checked)??0):0;
+      if (cp===null||(opCur[email]?.checked||0)<3) return null;
+      const delta=cp-pp;
+      if (delta<=3||cp<=5) return null;
+      const grpRows=cur.filter(r=>r.curator===opCur[email].curator);
+      const grpCh=grpRows.reduce((s,r)=>s+r.checked,0);
+      const impact=grpCh>0?(opCur[email].crit/grpCh*100):0;
+      return {email,name:opCur[email].name,grade,curator:opCur[email].curator.split('@')[0],pp,cp,delta,checked:opCur[email].checked,impact};
+    }).filter(Boolean).sort((a,b)=>b.delta-a.delta);
+    el.innerHTML=rows.length?`<table class="data-table"><thead><tr><th>ФИО</th><th>Грейд</th><th>Куратор</th><th>% пред.</th><th>% тек.</th><th>Дельта</th><th>Вклад в группу</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>{const z=getKpiZone(r.cp);const ib=r.impact>0.3?'badge-red':r.impact>0.1?'badge-amber':'badge-green';
+    return `<tr><td><strong>${r.name}</strong></td><td><span class="kpi-badge badge-gray">${r.grade}</span></td><td style="font-size:11px">${r.curator}</td><td>${r.pp.toFixed(1)}%</td><td><span class="kpi-badge" style="background:${z.bg};color:${z.color}">${r.cp.toFixed(1)}%</span></td><td style="color:var(--red-deep);font-weight:600">↑ +${r.delta.toFixed(1)}pp</td><td><span class="kpi-badge ${ib}">+${r.impact.toFixed(2)}pp</span></td><td><button onclick="showOpDetail('${r.email}')" style="background:var(--mint);border:none;border-radius:50px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--mint-dark)">▶</button></td></tr>`;
+    }).join('')}</tbody></table>`:'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет данных 🎉</div>';
+    return;
+  }
+
+  if (type==='chronic') {
+    const opM={};
+    data.forEach(r=>{
+      const g=getLastGrade(r.email);
+      if(!CHECK.includes(g)) return;
+      if(!opM[r.email]) opM[r.email]={name:r.name,curator:r.curator,months:{}};
+      if(!opM[r.email].months[r.month]) opM[r.email].months[r.month]={checked:0,crit:0};
+      opM[r.email].months[r.month].checked+=r.checked; opM[r.email].months[r.month].crit+=r.crit;
+    });
+    const rows=Object.keys(opM).map(email=>{
+      const op=opM[email];
+      const bad=Object.keys(op.months).filter(m=>{const o=op.months[m];return o.checked>=3&&pct(o.crit,o.checked)>5;});
+      if (bad.length<3) return null;
+      const cp=opCur[email]?pct(opCur[email].crit,opCur[email].checked):null;
+      return {email,name:op.name,grade:getLastGrade(email),curator:op.curator.split('@')[0],badMonths:bad.length,cp,checked:opCur[email]?.checked||0};
+    }).filter(Boolean).sort((a,b)=>b.badMonths-a.badMonths);
+    el.innerHTML=rows.length?`<table class="data-table"><thead><tr><th>ФИО</th><th>Грейд</th><th>Куратор</th><th>Мес. > 5%</th><th>% тек.</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>{const z=getKpiZone(r.cp);const bb=r.badMonths>=5?'badge-red':r.badMonths>=3?'badge-amber':'badge-gray';
+    return `<tr><td><strong>${r.name}</strong></td><td><span class="kpi-badge badge-gray">${r.grade}</span></td><td style="font-size:11px">${r.curator}</td><td><span class="kpi-badge ${bb}">${r.badMonths} мес.</span></td><td>${r.cp!==null?`<span class="kpi-badge" style="background:${z.bg};color:${z.color}">${r.cp.toFixed(1)}%</span>`:'—'}</td><td><button onclick="showOpDetail('${r.email}')" style="background:var(--mint);border:none;border-radius:50px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--mint-dark)">▶</button></td></tr>`;
+    }).join('')}</tbody></table>`:'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет хроников 🎉</div>';
+    return;
+  }
+
+  if (type==='better') {
+    const rows=allEmails.map(email=>{
+      const grade=getLastGrade(email);
+      if (!CHECK.includes(grade)) return null;
+      const cp=opCur[email]?pct(opCur[email].crit,opCur[email].checked):null;
+      const pp=opPrev[email]?pct(opPrev[email].crit,opPrev[email].checked):null;
+      if (pp===null||pp<=5) return null;
+      if (cp===null||cp!==0) return null;
+      if ((opCur[email]?.checked||0)<5) return null;
+      const curator=(opCur[email]?.curator||opPrev[email]?.curator||'').split('@')[0];
+      const name=opCur[email]?.name||opPrev[email]?.name||'';
+      return {email,name,grade,curator,pp,checked:opCur[email].checked};
+    }).filter(Boolean).sort((a,b)=>b.pp-a.pp);
+    el.innerHTML=rows.length?`<table class="data-table"><thead><tr><th>ФИО</th><th>Грейд</th><th>Куратор</th><th>% пред.</th><th>% тек.</th><th>Проверок</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><strong>${r.name}</strong></td><td><span class="kpi-badge badge-gray">${r.grade}</span></td><td style="font-size:11px">${r.curator}</td><td><span class="kpi-badge badge-amber">${r.pp.toFixed(1)}%</span></td><td><span class="kpi-badge badge-green">0%</span></td><td>${r.checked}</td><td><button onclick="showOpDetail('${r.email}')" style="background:var(--mint);border:none;border-radius:50px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--mint-dark)">▶</button></td></tr>`).join('')}</tbody></table>`
+    :'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет данных</div>';
+    return;
+  }
+
+  if (type==='redflags') {
+    const rows=allEmails.map(email=>{
+      const grade=getLastGrade(email);
+      if (!CHECK.includes(grade)) return null;
+      if (!opCur[email]||opCur[email].checked<3) return null;
+      const cp=pct(opCur[email].crit,opCur[email].checked);
+      if (cp===null||cp<=5) return null;
+      const opMData={};
+      data.filter(r=>r.email===email).forEach(r=>{
+        if(!opMData[r.month]) opMData[r.month]={checked:0,crit:0};
+        opMData[r.month].checked+=r.checked; opMData[r.month].crit+=r.crit;
+      });
+      const bad=Object.values(opMData).filter(o=>o.checked>=3&&pct(o.crit,o.checked)>5).length;
+      return {email,name:opCur[email].name,grade,curator:opCur[email].curator.split('@')[0],cp,checked:opCur[email].checked,badMonths:bad};
+    }).filter(Boolean).sort((a,b)=>b.cp-a.cp);
+    el.innerHTML=rows.length?`<table class="data-table"><thead><tr><th>ФИО</th><th>Грейд</th><th>Куратор</th><th>% тек.</th><th>Мес. > 5%</th><th>Проверок</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>{const z=getKpiZone(r.cp);const ch=r.badMonths>=3?'<span class="kpi-badge badge-red">хроник</span>':'';
+    return `<tr><td><strong>${r.name}</strong></td><td><span class="kpi-badge badge-gray">${r.grade}</span></td><td style="font-size:11px">${r.curator}</td><td><span class="kpi-badge" style="background:${z.bg};color:${z.color}">${r.cp.toFixed(1)}%</span> ${ch}</td><td>${r.badMonths}</td><td>${r.checked}</td><td><button onclick="showOpDetail('${r.email}')" style="background:var(--mint);border:none;border-radius:50px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--mint-dark)">▶</button></td></tr>`;
+    }).join('')}</tbody></table>`:'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет ред флагов 🎉</div>';
+    return;
+  }
+
+  if (type==='cohort') {
+    const cohortData={};
+    const begs={};
+    data.filter(r=>r.grade==='BEGINNER'||r.begDate).forEach(r=>{
+      if(!begs[r.email]){
+        let sm=r.month;
+        if(r.begDate){const p=r.begDate.split('.');if(p.length===3)sm=`${p[2]}-${p[1]}`;}
+        begs[r.email]={startMonth:sm,months:{}};
+      }
+      if(!begs[r.email].months[r.month]) begs[r.email].months[r.month]={checked:0,crit:0};
+      begs[r.email].months[r.month].checked+=r.checked; begs[r.email].months[r.month].crit+=r.crit;
+    });
+    Object.values(begs).forEach(op=>{
+      const sorted=Object.keys(op.months).sort();
+      sorted.forEach((m,i)=>{
+        const o=op.months[m]; if(o.checked<2) return;
+        const p=pct(o.crit,o.checked); if(p===null) return;
+        if(!cohortData[i]) cohortData[i]=[];
+        cohortData[i].push(p);
+      });
+    });
+    const maxOff=Math.min(6,Math.max(...Object.keys(cohortData).map(Number),0));
+    const labels=Array.from({length:maxOff+1},(_,i)=>`Мес. ${i+1}`);
+    const values=labels.map((_,i)=>{const v=cohortData[i]||[];return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;});
+    el.innerHTML=`<div style="margin-bottom:12px;font-size:13px;color:var(--clay-light)">Средний % крит у BEGINNER по месяцам работы</div><div style="position:relative;height:200px"><canvas id="cohort-chart"></canvas></div><div style="margin-top:12px;font-size:12px;color:var(--clay-light)">Если кривая не снижается — проблема в системе обучения.</div>`;
+    setTimeout(()=>{
+      const c=document.getElementById('cohort-chart');
+      if(!c) return;
+      new Chart(c,{type:'line',data:{labels,datasets:[{label:'Ср. % крит',data:values,borderColor:'#7BC4A0',backgroundColor:'rgba(123,196,160,0.15)',fill:true,borderWidth:2.5,pointRadius:5,tension:0.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toFixed(1)+'%',font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},x:{ticks:{font:{size:11}},grid:{display:false}}}}});
+    },100);
+  }
+}
+
+// ============================================================
+// ERROR CHART
+// ============================================================
+// ============================================================
+// ERROR PERIOD HELPERS
+// ============================================================
+let ERR_MODE = 'single';      // 'single' | 'compare'
+let ERR_SINGLE_PERIOD = 'all'; // 'all'|'month'|'week'|'day'
+let ERR_SINGLE_VAL = '';
+let CUR_ERR_MODE = 'single';
+let CUR_ERR_PERIOD = 'all';
+let CUR_ERR_VAL = '';
+let ACTIVE_CURATOR = '';
+
+function getWeeks(data) {
+  return [...new Set(data.map(r=>r.week).filter(Boolean))].sort((a,b)=>+a-+b);
+}
+
+function filterByPeriodSpec(data, type, val) {
+  if (type==='all') return data;
+  if (type==='month') return data.filter(r=>r.month===val);
+  if (type==='week')  return data.filter(r=>r.week===val);
+  return data;
+}
+
+function getErrFreq(rows) {
+  const freq={};
+  rows.filter(r=>r.crit>0&&r.errType&&!EXCLUDED_ERRORS.has(r.errType))
+      .forEach(r=>{
+        // Split combined types like "Количество, Контрагенты" into individual
+        const types = r.errType.split(',').map(t=>t.trim()).filter(Boolean);
+        types.forEach(t=>{
+          if(!EXCLUDED_ERRORS.has(t)) freq[t]=(freq[t]||0)+r.crit;
+        });
+      });
+  return freq;
+}
+
+function populatePeriodSelect(selectId, typeSelectId, data, defaultVal) {
+  const type = document.getElementById(typeSelectId)?.value || 'month';
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  // Remember current value before rebuild
+  const prevVal = defaultVal !== undefined ? defaultVal : sel.value;
+  sel.innerHTML = '';
+  if (type==='all') { sel.style.display='none'; return; }
+  sel.style.display='';
+  if (type==='month') {
+    const months = getMonths(data).slice().reverse(); // slice() to avoid mutating original
+    months.forEach(m => {
+      const o=document.createElement('option'); o.value=m; o.textContent=monthLabel(m); sel.appendChild(o);
+    });
+  }
+  if (type==='week') {
+    const weeks = getWeeks(data).slice().reverse();
+    weeks.forEach(w => {
+      const rows=data.filter(r=>r.week===w);
+      const minD=rows.reduce((a,b)=>b.date<a?b.date:a,new Date(9e15));
+      const maxD=rows.reduce((a,b)=>b.date>a?b.date:a,new Date(0));
+      const label=`Нед. ${w} (${minD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})}–${maxD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})})`;
+      const o=document.createElement('option'); o.value=w; o.textContent=label; sel.appendChild(o);
+    });
+  }
+  // Restore previously selected value if it still exists in new options
+  if (prevVal && [...sel.options].some(o=>o.value===prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
+function initErrSelectors() {
+  const data=getData();
+  const months=getMonths(data);
+  const weeks=getWeeks(data);
+  // A defaults: current month / current week
+  const defA_month = months[months.length-1];
+  const defA_week  = weeks[weeks.length-1];
+  // B defaults: previous month / previous week
+  const defB_month = months.length>1 ? months[months.length-2] : months[0];
+  const defB_week  = weeks.length>1  ? weeks[weeks.length-2]  : weeks[0];
+
+  populatePeriodSelect('err-cmp-val-a','err-cmp-type-a',data, defA_month);
+  populatePeriodSelect('err-cmp-val-b','err-cmp-type-b',data, defB_month);
+  populatePeriodSelect('cur-cmp-val-a','cur-cmp-type-a',data, defA_month);
+  populatePeriodSelect('cur-cmp-val-b','cur-cmp-type-b',data, defB_month);
+}
+
+// ============================================================
+// SINGLE MODE — ERR CHART
+// ============================================================
+function setErrMode(mode, btn) {
+  ERR_MODE=mode;
+  document.querySelectorAll('[id^="err-mode-"]').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('err-single-controls').style.display = mode==='single'?'':'none';
+  document.getElementById('err-compare-controls').style.display = mode==='compare'?'':'none';
+  const leg=document.getElementById('err-compare-legend');
+  if(leg) leg.style.display=mode==='compare'?'flex':'none';
+  if(mode==='compare') { initErrSelectors(); renderErrCompare(); }
+  else { switchErrPeriod(ERR_SINGLE_PERIOD); }
+}
+
+function switchErrPeriod(period, btn) {
+  ERR_SINGLE_PERIOD=period||'all';
+  document.querySelectorAll('[id^="err-tab-"]').forEach(b=>b.classList.remove('active'));
+  const t=document.getElementById('err-tab-'+ERR_SINGLE_PERIOD); if(t) t.classList.add('active');
+  const data=getData();
+  const months=getMonths(data);
+  const curMonth=months[months.length-1];
+  const weeks=getWeeks(data);
+  const curWeek=weeks[weeks.length-1];
+
+  // Show/hide selector
+  const selWrap=document.getElementById('err-single-selector');
+  const sel=document.getElementById('err-single-select');
+  if (ERR_SINGLE_PERIOD==='month'||ERR_SINGLE_PERIOD==='week') {
+    selWrap.style.display='flex';
+    sel.innerHTML='';
+    if (ERR_SINGLE_PERIOD==='month') {
+      months.slice().reverse().forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=monthLabel(m);sel.appendChild(o);});
+    } else {
+      weeks.slice().reverse().forEach(w=>{
+        const rows=data.filter(r=>r.week===w);
+        const minD=rows.reduce((a,b)=>b.date<a?b.date:a,new Date(9e15));
+        const maxD=rows.reduce((a,b)=>b.date>a?b.date:a,new Date(0));
+        const label=`Нед. ${w} (${minD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})}–${maxD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})})`;
+        const o=document.createElement('option');o.value=w;o.textContent=label;sel.appendChild(o);
+      });
+    }
+    ERR_SINGLE_VAL = sel.value;
+  } else {
+    selWrap.style.display='none';
+    ERR_SINGLE_VAL='';
+  }
+  if(CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  renderErrorChart(data, ERR_SINGLE_PERIOD, ERR_SINGLE_VAL);
+}
+
+function onErrSingleSelect() {
+  ERR_SINGLE_VAL=document.getElementById('err-single-select').value;
+  if(CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  renderErrorChart(getData(), ERR_SINGLE_PERIOD, ERR_SINGLE_VAL);
+}
+
+function renderErrorChart(data, period, val) {
+  const canvas=document.getElementById('err-chart');
+  if(!canvas) return;
+  if(CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  const months=getMonths(data);
+  const curMonth=months[months.length-1];
+  const weeks=getWeeks(data);
+
+  let filtered=data.filter(r=>r.crit>0&&r.errType&&!EXCLUDED_ERRORS.has(r.errType));
+  if(period==='month') filtered=filtered.filter(r=>r.month===(val||curMonth));
+  if(period==='week')  filtered=filtered.filter(r=>r.week===(val||weeks[weeks.length-1]));
+  if(period==='day'){
+    const dowFreq={};
+    filtered.forEach(r=>{if(r.dow===null) return;const k=DAYS_RU[r.dow]+': '+r.errType;dowFreq[k]=(dowFreq[k]||0)+r.crit;});
+    const sorted=Object.entries(dowFreq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    canvas.style.display='';
+    CHART_ERR=new Chart(canvas,{type:'bar',data:{labels:sorted.map(([k])=>k.length>24?k.slice(0,22)+'…':k),datasets:[{data:sorted.map(([,v])=>v),backgroundColor:'#F5C97A',borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},y:{ticks:{font:{size:9}},grid:{display:false}}}}});
+    return;
+  }
+  const freq=getErrFreq(filtered);
+  const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  if(!sorted.length){canvas.style.display='none';return;}
+  canvas.style.display='';
+  CHART_ERR=new Chart(canvas,{type:'bar',data:{labels:sorted.map(([k])=>k.length>22?k.slice(0,20)+'…':k),datasets:[{data:sorted.map(([,v])=>v),backgroundColor:sorted.map((_,i)=>CURATOR_COLORS[i%CURATOR_COLORS.length]),borderRadius:5}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},y:{ticks:{font:{size:10}},grid:{display:false}}}}});
+}
+
+// ============================================================
+// COMPARE MODE — ERR CHART
+// ============================================================
+function onErrCompareChange() {
+  const data=getData();
+  // Pass current val so it's preserved if type didn't change; if type changed, val won't match and falls back to first
+  populatePeriodSelect('err-cmp-val-a','err-cmp-type-a',data);
+  populatePeriodSelect('err-cmp-val-b','err-cmp-type-b',data);
+  renderErrCompare();
+}
+
+function renderErrCompare() {
+  const data=getData();
+  const typeA=document.getElementById('err-cmp-type-a')?.value||'month';
+  const valA=document.getElementById('err-cmp-val-a')?.value||'';
+  const typeB=document.getElementById('err-cmp-type-b')?.value||'month';
+  const valB=document.getElementById('err-cmp-val-b')?.value||'';
+
+  const rowsA=filterByPeriodSpec(data,typeA,valA);
+  const rowsB=filterByPeriodSpec(data,typeB,valB);
+  const freqA=getErrFreq(rowsA);
+  const freqB=getErrFreq(rowsB);
+
+  const allTypes=[...new Set([...Object.keys(freqA),...Object.keys(freqB)])];
+  const combined=allTypes.map(t=>({t,a:freqA[t]||0,b:freqB[t]||0,max:Math.max(freqA[t]||0,freqB[t]||0)}))
+    .sort((x,y)=>y.max-x.max).slice(0,10);
+
+  const canvas=document.getElementById('err-chart');
+  if(!canvas) return;
+  if(CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  canvas.style.display='';
+
+  const labelA=typeA==='all'?'Весь период':typeA==='month'?monthLabel(valA):`Нед. ${valA}`;
+  const labelB=typeB==='all'?'Весь период':typeB==='month'?monthLabel(valB):`Нед. ${valB}`;
+
+  CHART_ERR=new Chart(canvas,{
+    type:'bar',
+    data:{
+      labels:combined.map(r=>r.t.length>20?r.t.slice(0,18)+'…':r.t),
+      datasets:[
+        {label:labelA,data:combined.map(r=>r.a),backgroundColor:'#7BC4A0',borderRadius:4},
+        {label:labelB,data:combined.map(r=>r.b),backgroundColor:'#F2B8C6',borderRadius:4},
+      ]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,
+        callbacks:{afterBody:items=>{
+          const a=items[0]?.parsed.x||0,b=items[1]?.parsed.x||0;
+          const d=a-b;
+          return d!==0?[`Дельта: ${d>0?'+':''}${d}`]:[];
+        }}
+      }},
+      scales:{
+        x:{ticks:{font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},
+        y:{ticks:{font:{size:9}},grid:{display:false}}
+      }
+    }
+  });
+
+  // Legend
+  const leg=document.getElementById('err-compare-legend');
+  if(leg){
+    leg.style.display='flex';
+    leg.innerHTML=`
+      <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:2px;background:#7BC4A0;display:inline-block"></span>${labelA}</span>
+      <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:2px;background:#F2B8C6;display:inline-block"></span>${labelB}</span>`;
+  }
+}
+
+// ============================================================
+// CURATOR ERRORS
+// ============================================================
+function renderCuratorErrTabs(data, curMonth) {
+  const curators=getMainCurators();
+  ACTIVE_CURATOR=curators[0]||'';
+  document.getElementById('curator-err-tabs').innerHTML=curators.map((c,i)=>`
+    <button class="tab-btn ${i===0?'active':''}" onclick="selectCuratorErr('${c}',this)">
+      <span class="cur-dot" style="background:${CURATOR_COLORS[i%CURATOR_COLORS.length]}"></span>${c.split('@')[0]}
+    </button>`).join('');
+  initCurErrSelectors();
+  renderCuratorErrContent();
+}
+
+function selectCuratorErr(curator, btn) {
+  ACTIVE_CURATOR=curator;
+  document.querySelectorAll('#curator-err-tabs .tab-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderCuratorErrContent();
+}
+
+function setCurErrMode(mode, btn) {
+  CUR_ERR_MODE=mode;
+  document.querySelectorAll('[id^="cur-err-mode-"]').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('cur-err-single-controls').style.display=mode==='single'?'':'none';
+  document.getElementById('cur-err-compare-controls').style.display=mode==='compare'?'':'none';
+  if(mode==='compare') initCurErrSelectors();
+  renderCuratorErrContent();
+}
+
+function switchCurErrPeriod(period, btn) {
+  CUR_ERR_PERIOD=period;
+  document.querySelectorAll('[id^="cur-err-tab-"]').forEach(b=>b.classList.remove('active'));
+  const t=document.getElementById('cur-err-tab-'+period); if(t) t.classList.add('active');
+  const data=getData();
+  const months=getMonths(data);
+  const weeks=getWeeks(data);
+  const selWrap=document.getElementById('cur-err-single-selector');
+  const sel=document.getElementById('cur-err-single-select');
+  if (period==='month'||period==='week') {
+    selWrap.style.display='block';
+    sel.innerHTML='';
+    if (period==='month') {
+      months.slice().reverse().forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=monthLabel(m);sel.appendChild(o);});
+    } else {
+      weeks.slice().reverse().forEach(w=>{
+        const rows=data.filter(r=>r.week===w);
+        const minD=rows.reduce((a,b)=>b.date<a?b.date:a,new Date(9e15));
+        const maxD=rows.reduce((a,b)=>b.date>a?b.date:a,new Date(0));
+        const label=`Нед. ${w} (${minD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})}–${maxD.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'})})`;
+        const o=document.createElement('option');o.value=w;o.textContent=label;sel.appendChild(o);
+      });
+    }
+    CUR_ERR_VAL=sel.value;
+  } else {
+    selWrap.style.display='none';
+    CUR_ERR_VAL='';
+  }
+  renderCuratorErrContent();
+}
+
+function onCurErrSingleSelect() {
+  CUR_ERR_VAL=document.getElementById('cur-err-single-select').value;
+  renderCuratorErrContent();
+}
+
+function initCurErrSelectors() {
+  const data=getData();
+  const months=getMonths(data);
+  const weeks=getWeeks(data);
+  const defA_month=months[months.length-1];
+  const defB_month=months.length>1?months[months.length-2]:months[0];
+  const defA_week=weeks[weeks.length-1];
+  const defB_week=weeks.length>1?weeks[weeks.length-2]:weeks[0];
+  populatePeriodSelect('cur-cmp-val-a','cur-cmp-type-a',data, defA_month);
+  populatePeriodSelect('cur-cmp-val-b','cur-cmp-type-b',data, defB_month);
+}
+
+function onCurErrCompareChange() {
+  const data=getData();
+  populatePeriodSelect('cur-cmp-val-a','cur-cmp-type-a',data);
+  populatePeriodSelect('cur-cmp-val-b','cur-cmp-type-b',data);
+  renderCuratorErrContent();
+}
+
+function renderCuratorErrContent() {
+  const el=document.getElementById('curator-err-content');
+  if(!el||!ACTIVE_CURATOR) return;
+  const data=getData().filter(r=>r.curator===ACTIVE_CURATOR);
+
+  if (CUR_ERR_MODE==='single') {
+    const months=getMonths(data);
+    const weeks=getWeeks(data);
+    let rows=data;
+    if(CUR_ERR_PERIOD==='month') rows=data.filter(r=>r.month===(CUR_ERR_VAL||months[months.length-1]));
+    if(CUR_ERR_PERIOD==='week')  rows=data.filter(r=>r.week===(CUR_ERR_VAL||weeks[weeks.length-1]));
+    if(CUR_ERR_PERIOD==='day') {
+      const dowFreq={};
+      rows.filter(r=>r.crit>0&&r.errType).forEach(r=>{const k=DAYS_RU[r.dow||0]+': '+r.errType;dowFreq[k]=(dowFreq[k]||0)+r.crit;});
+      const sorted=Object.entries(dowFreq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+      const total=sorted.reduce((s,[,v])=>s+v,0);
+      el.innerHTML=sorted.length?`<table class="data-table"><thead><tr><th>День · тип ошибки</th><th>Кол-во</th><th>Доля</th></tr></thead><tbody>
+      ${sorted.map(([k,v])=>`<tr><td>${k}</td><td>${v}</td><td><div style="display:flex;align-items:center;gap:6px"><div class="prog-bar" style="width:80px"><div class="prog-fill" style="width:${(v/total*100).toFixed(0)}%;background:var(--mint-deep)"></div></div><span style="font-size:11px">${(v/total*100).toFixed(0)}%</span></div></td></tr>`).join('')}
+      </tbody></table>`:'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет данных</div>';
+      return;
+    }
+    const freq=getErrFreq(rows);
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    const total=sorted.reduce((s,[,v])=>s+v,0);
+    el.innerHTML=sorted.length?`<table class="data-table"><thead><tr><th>Тип ошибки</th><th>Кол-во</th><th>Доля</th></tr></thead><tbody>
+    ${sorted.map(([k,v])=>`<tr><td>${k}</td><td>${v}</td><td><div style="display:flex;align-items:center;gap:6px"><div class="prog-bar" style="width:80px"><div class="prog-fill" style="width:${(v/total*100).toFixed(0)}%;background:var(--mint-deep)"></div></div><span style="font-size:11px">${(v/total*100).toFixed(0)}%</span></div></td></tr>`).join('')}
+    </tbody></table>`:'<div style="padding:1rem;color:var(--clay-light);font-size:13px">Нет данных</div>';
+  } else {
+    // COMPARE
+    const typeA=document.getElementById('cur-cmp-type-a')?.value||'month';
+    const valA=document.getElementById('cur-cmp-val-a')?.value||'';
+    const typeB=document.getElementById('cur-cmp-type-b')?.value||'month';
+    const valB=document.getElementById('cur-cmp-val-b')?.value||'';
+    const rowsA=filterByPeriodSpec(data,typeA,valA);
+    const rowsB=filterByPeriodSpec(data,typeB,valB);
+    const freqA=getErrFreq(rowsA);
+    const freqB=getErrFreq(rowsB);
+    const labelA=typeA==='all'?'Весь период':typeA==='month'?monthLabel(valA):`Нед. ${valA}`;
+    const labelB=typeB==='all'?'Весь период':typeB==='month'?monthLabel(valB):`Нед. ${valB}`;
+    const allTypes=[...new Set([...Object.keys(freqA),...Object.keys(freqB)])];
+    const combined=allTypes.map(t=>({t,a:freqA[t]||0,b:freqB[t]||0}))
+      .sort((x,y)=>Math.max(y.a,y.b)-Math.max(x.a,x.b)).slice(0,12);
+
+    el.innerHTML=`<table class="data-table">
+      <thead><tr><th>Тип ошибки</th><th style="color:#4A9B78">${labelA}</th><th style="color:#E07A96">${labelB}</th><th>Дельта</th></tr></thead>
+      <tbody>${combined.map(r=>{
+        const d=r.a-r.b;
+        const dc=d>0?'color:var(--red-deep)':d<0?'color:var(--mint-dark)':'color:var(--clay-light)';
+        const ds=d>0?'↑ +'+d:d<0?'↓ '+d:'—';
+        return `<tr>
+          <td>${r.t}</td>
+          <td><span class="kpi-badge" style="background:#D4EDE4;color:#4A9B78">${r.a}</span></td>
+          <td><span class="kpi-badge" style="background:#FDF0F4;color:#E07A96">${r.b}</span></td>
+          <td style="${dc};font-weight:600">${ds}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  }
+}
+
+// old curator error functions replaced by new ones above
+
+// ============================================================
+// ANOMALIES
+// ============================================================
+function renderAnomalies(data) {
+  const el=document.getElementById('anomalies-content');
+  const CHECK=['BEGINNER','Оператор А'];
+  const filtered=data.filter(r=>CHECK.includes(r.grade)&&r.checked>=1&&r.processed>0);
+  const bugs=filtered.filter(r=>r.crit>r.checked);
+  const tooOften=filtered.filter(r=>r.crit<=r.checked&&(r.processed/r.checked)<25);
+  const tooRare=filtered.filter(r=>r.crit<=r.checked&&(r.processed/r.checked)>70);
+
+  if(!bugs.length&&!tooOften.length&&!tooRare.length){el.innerHTML='<div style="padding:1rem;color:var(--clay-light);font-size:13px">Аномалий не найдено 🎉</div>';return;}
+
+  let html='';
+  if(bugs.length){
+    html+=`<div style="font-size:12px;font-weight:600;color:var(--red-deep);margin-bottom:6px">🐛 БАГ: проверено > обработано (${bugs.length})</div>`;
+    html+=`<table class="data-table"><thead><tr><th>Дата</th><th>Оператор</th><th>Обр.</th><th>Пров.</th></tr></thead><tbody>${bugs.slice(0,5).map(r=>`<tr><td>${r.date.toLocaleDateString('ru')}</td><td>${r.name}</td><td>${r.processed}</td><td style="color:var(--red-deep)">${r.checked}</td></tr>`).join('')}</tbody></table>`;
+  }
+  if(tooOften.length){
+    html+=`<div style="font-size:12px;font-weight:600;color:var(--amber-deep);margin:10px 0 6px">⚡ Слишком часто (каждый &lt;25): ${tooOften.length}</div>`;
+    html+=`<table class="data-table"><thead><tr><th>Дата</th><th>Оператор</th><th>Каждый N-й</th><th>% крит</th></tr></thead><tbody>${tooOften.slice(0,8).map(r=>`<tr><td>${r.date.toLocaleDateString('ru')}</td><td>${r.name}</td><td style="color:var(--amber-deep);font-weight:600">${(r.processed/r.checked).toFixed(1)}</td><td>${pct(r.crit,r.checked)?.toFixed(1)||0}%</td></tr>`).join('')}</tbody></table>`;
+  }
+  if(tooRare.length){
+    html+=`<div style="font-size:12px;font-weight:600;color:var(--rose-deep);margin:10px 0 6px">🔍 Слишком редко (каждый &gt;70): ${tooRare.length}</div>`;
+    html+=`<table class="data-table"><thead><tr><th>Дата</th><th>Оператор</th><th>Каждый N-й</th><th>% крит</th></tr></thead><tbody>${tooRare.slice(0,8).map(r=>`<tr><td>${r.date.toLocaleDateString('ru')}</td><td>${r.name}</td><td style="color:var(--rose-deep);font-weight:600">${(r.processed/r.checked).toFixed(1)}</td><td>${pct(r.crit,r.checked)?.toFixed(1)||0}%</td></tr>`).join('')}</tbody></table>`;
+  }
+  el.innerHTML=html;
+}
+
+// ============================================================
+// DAY OF WEEK
+// ============================================================
+function renderDOWChart(data) {
+  const canvas=document.getElementById('dow-chart');
+  if(!canvas) return;
+  if(CHART_DOW){CHART_DOW.destroy();CHART_DOW=null;}
+  const dowC=Array(7).fill(0), dowCr=Array(7).fill(0);
+  data.forEach(r=>{if(r.dow!==null){dowC[r.dow]+=r.checked;dowCr[r.dow]+=r.crit;}});
+  const pcts=dowC.map((c,i)=>pct(dowCr[i],c));
+  const vals=pcts.filter(v=>v!==null);
+  const avg=vals.length?vals.reduce((s,v)=>s+v,0)/vals.length:0;
+  CHART_DOW=new Chart(canvas,{type:'bar',data:{labels:DAYS_RU,datasets:[{label:'% крит',data:pcts,backgroundColor:pcts.map(v=>v===null?'#EDE8E0':v>avg*1.2?'#F2B8C6':v<avg*0.8?'#D4EDE4':'#F5E8C8'),borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.parsed.y?.toFixed(2)||0}%`}}},scales:{y:{ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(92,74,58,0.06)'}},x:{ticks:{font:{size:11}},grid:{display:false}}}}});
+  const maxD=pcts.indexOf(Math.max(...vals)), minD=pcts.indexOf(Math.min(...vals));
+  const di=document.getElementById('dow-insight');
+  if(di) di.innerHTML=`🔺 Больше ошибок: <strong>${DAYS_RU[maxD]}</strong> (${pcts[maxD]?.toFixed(2)}%) · 🔻 Меньше: <strong>${DAYS_RU[minD]}</strong> (${pcts[minD]?.toFixed(2)}%)`;
+}
+
+// ============================================================
+// OPERATOR DETAIL
+// ============================================================
+function showOpDetail(email) {
+  const card=document.getElementById('op-detail-card');
+  const data=getData();
+  const opData=data.filter(r=>r.email===email);
+  if(!opData.length) return;
+  document.getElementById('op-detail-title').textContent=`${opData[0].name} · ${getLastGrade(email)}`;
+  card.style.display='block';
+  card.scrollIntoView({behavior:'smooth',block:'start'});
+
+  const months=getMonths(opData);
+  const monthly=months.map(m=>{
+    const md=opData.filter(r=>r.month===m);
+    const ch=md.reduce((s,r)=>s+r.checked,0),cr=md.reduce((s,r)=>s+r.crit,0),pr=md.reduce((s,r)=>s+r.processed,0);
+    return {month:m,checked:ch,crit:cr,processed:pr,pct:pct(cr,ch)};
+  });
+  const errFreq={};
+  opData.filter(r=>r.errType&&r.crit>0).forEach(r=>{errFreq[r.errType]=(errFreq[r.errType]||0)+r.crit;});
+  const topErrs=Object.entries(errFreq).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const dowC=Array(7).fill(0),dowCr=Array(7).fill(0);
+  opData.forEach(r=>{if(r.dow!==null){dowC[r.dow]+=r.checked;dowCr[r.dow]+=r.crit;}});
+  const dowP=dowC.map((c,i)=>pct(dowCr[i],c));
+
+  document.getElementById('op-detail-content').innerHTML=`
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+      <div>
+        <div style="font-size:12px;font-weight:600;color:var(--clay-light);margin-bottom:8px">ДИНАМИКА ПО МЕСЯЦАМ</div>
+        <table class="data-table"><thead><tr><th>Месяц</th><th>Обраб.</th><th>Провер.</th><th>Каждый N</th><th>Крит</th><th>%</th></tr></thead>
+        <tbody>${monthly.map(m=>{const z=getKpiZone(m.pct);const n=m.checked>0?(m.processed/m.checked).toFixed(0):'—';
+        return `<tr><td>${monthLabel(m.month)}</td><td>${m.processed.toLocaleString('ru')}</td><td>${m.checked}</td><td>${n}</td><td>${m.crit}</td><td>${m.pct!==null?`<span class="kpi-badge" style="background:${z.bg};color:${z.color}">${m.pct.toFixed(1)}%</span>`:'—'}</td></tr>`;
+        }).join('')}</tbody></table>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:600;color:var(--clay-light);margin-bottom:8px">ТОП ОШИБОК</div>
+        ${topErrs.map(([k,v])=>`<div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px"><span>${k}</span><span class="kpi-badge badge-amber">${v}</span></div>`).join('')||'<div style="color:var(--clay-light);font-size:12px">Нет данных</div>'}
+        <div style="font-size:12px;font-weight:600;color:var(--clay-light);margin:12px 0 8px">ПАТТЕРН ПО ДНЯМ</div>
+        ${DAYS_RU.map((d,i)=>{const v=dowP[i];if(v===null||dowC[i]===0) return '';
+        return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px"><span style="width:20px">${d}</span><div class="prog-bar" style="flex:1"><div class="prog-fill" style="width:${Math.min(v*20,100).toFixed(0)}%;background:${v>3?'var(--rose-deep)':'var(--mint-deep)'}"></div></div><span>${v.toFixed(1)}%</span></div>`;}).join('')}
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// CURATOR DETAIL
+// ============================================================
+function showCuratorDetail(curator) {
+  const data=getData(); const months=getMonths(data);
+  const curMonth=months[months.length-1];
+  const cur=data.filter(r=>r.curator===curator&&r.month===curMonth);
+  const ops=Object.values(groupByOp(cur)).map(o=>({...o,pct:pct(o.crit,o.checked)})).sort((a,b)=>(b.pct||0)-(a.pct||0));
+  const card=document.getElementById('op-detail-card');
+  document.getElementById('op-detail-title').textContent=`Группа: ${curator.split('@')[0]}`;
+  card.style.display='block'; card.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('op-detail-content').innerHTML=`<table class="data-table"><thead><tr><th>Оператор</th><th>Грейд</th><th>Проверено</th><th>Крит</th><th>%</th><th></th></tr></thead><tbody>
+  ${ops.map(o=>{const g=getLastGrade(o.email);const z=getKpiZone(o.pct);
+  return `<tr><td>${o.name}</td><td><span class="kpi-badge badge-gray">${g}</span></td><td>${o.checked}</td><td>${o.crit}</td><td>${o.pct!==null?`<span class="kpi-badge" style="background:${z.bg};color:${z.color}">${o.pct.toFixed(1)}%</span>`:'—'}</td><td><button onclick="showOpDetail('${o.email}')" style="background:var(--mint);border:none;border-radius:50px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--mint-dark)">▶</button></td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+// ============================================================
+// STATUS FILTER
+// ============================================================
+function setStatusFilter(mode, btn) {
+  STATUS_FILTER=mode;
+  document.querySelectorAll('#pill-active,#pill-all').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(CHART_TREND){CHART_TREND.destroy();CHART_TREND=null;}
+  if(CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+  if(CHART_DOW){CHART_DOW.destroy();CHART_DOW=null;}
+  renderAll();
+}
+
+// ============================================================
+// GOOGLE SHEETS — НАСТРОЙКА (заполняется один раз администратором)
+// ============================================================
+const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyoR5EmcEFCBL5u468c_Y6ZidUNFjAhioRf1TtzqgdMY0mYP_BwYeqz9qq-nIdb8_PKoA/exec';
+
+// ============================================================
+// ВХОД
+// ============================================================
+let DATA_SOURCE = {type: 'file', url: null, email: null, password: null};
+let CURRENT_USER = null;
+let REFRESH_TIMER = null;
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('user-email').focus();
+});
+
+function callScript(params) {
+  var qs = Object.keys(params).map(function(k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+  }).join('&');
+  var url = SHEETS_URL + '?' + qs;
+  var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = setTimeout(function() {
+    if (controller) controller.abort();
+  }, 20000);
+  return fetch(url, { signal: controller ? controller.signal : undefined })
+    .then(function(r) { clearTimeout(timer); return r.json(); })
+    .catch(function(err) {
+      clearTimeout(timer);
+      if (err.name === 'AbortError')
+        throw new Error('Нет ответа от сервера — проверьте интернет-соединение');
+      throw new Error('Ошибка подключения: ' + err.message);
+    });
+}
+
+function handleLogin() {
+  if (!SHEETS_URL) {
+    showLoginError('Дашборд не настроен — SHEETS_URL не заполнен. Обратитесь к администратору.');
+    return;
+  }
+  const email    = document.getElementById('user-email').value.trim().toLowerCase();
+  const password = document.getElementById('user-password').value;
+  if (!email)    { showLoginError('Введите email'); return; }
+  if (!password) { showLoginError('Введите пароль'); return; }
+
+  const btn = document.getElementById('main-login-btn');
+  btn.textContent = '⏳ Вхожу…';
+  btn.disabled = true;
+  hideLoginError();
+
+  callScript({email: email, password: password})
+    .then(function(resp) {
+      btn.textContent = 'Войти';
+      btn.disabled = false;
+      if (!resp.authorized) {
+        showLoginError(resp.error || 'Неверный email или пароль');
+        return;
+      }
+      DATA_SOURCE = {type: 'url', url: SHEETS_URL, email: email, password: password};
+      CURRENT_USER = resp.user;
+      RAW = parseData(Papa.parse(resp.csv, {header: true, skipEmptyLines: true}).data);
+      document.getElementById('upload-screen').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      const ui = document.getElementById('current-user-info');
+      ui.style.display = '';
+      ui.textContent = '👤 ' + resp.user.name + (resp.user.role ? ' · ' + resp.user.role : '');
+      document.getElementById('refresh-data-btn').style.display = '';
+      renderAll();
+    })
+    .catch(function(err) {
+      btn.textContent = 'Войти';
+      btn.disabled = false;
+      showLoginError(err.message);
+    });
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.style.display = '';
+}
+function hideLoginError() {
+  document.getElementById('login-error').style.display = 'none';
+}
+
+function toggleCsvMode() {
+  const s = document.getElementById('csv-admin-section');
+  s.style.display = s.style.display === 'none' ? '' : 'none';
+}
+
+function refreshData() {
+  if (DATA_SOURCE.type !== 'url') return;
+  const btn = document.getElementById('refresh-data-btn');
+  if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
+  callScript({email: DATA_SOURCE.email || '', password: DATA_SOURCE.password || ''})
+    .then(function(resp) {
+      if (!resp.authorized) { goBack(); return; }
+      RAW = parseData(Papa.parse(resp.csv, {header: true, skipEmptyLines: true}).data);
+      if (CHART_TREND){CHART_TREND.destroy();CHART_TREND=null;}
+      if (CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
+      if (CHART_DOW){CHART_DOW.destroy();CHART_DOW=null;}
+      renderAll();
+      if (btn) { btn.textContent = '🔄 Обновить данные'; btn.disabled = false; }
+    })
+    .catch(function() {
+      if (btn) { btn.textContent = '🔄 Обновить данные'; btn.disabled = false; }
+    });
+}
+
+function goBack() {
+  if (REFRESH_TIMER) { clearInterval(REFRESH_TIMER); REFRESH_TIMER = null; }
+  DATA_SOURCE = {type: 'file', url: null, email: null, password: null};
+  CURRENT_USER = null;
+  const ui = document.getElementById('current-user-info');
+  if (ui) { ui.style.display = 'none'; ui.textContent = ''; }
+  document.getElementById('refresh-data-btn').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('user-password').value = '';
+  hideLoginError();
+}
+</script>
+</body>
+</html>
