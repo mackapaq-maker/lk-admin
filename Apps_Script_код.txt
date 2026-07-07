@@ -8,22 +8,26 @@
 ----------------------------------------------------------
 
 // Шаг 1: запустите эту функцию вручную (▶), чтобы выдать разрешения Google.
-// После того как нажмёте «Разрешить» — функцию можно не трогать, она не мешает.
 function testAuth() {
   SpreadsheetApp.getActiveSpreadsheet();
   Logger.log('Разрешения выданы успешно');
 }
 
 function doGet(e) {
-  var cb       = (e && e.parameter && e.parameter.callback) || '';
   var email    = ((e && e.parameter && e.parameter.email)    || '').toLowerCase().trim();
   var password = ((e && e.parameter && e.parameter.password) || '').trim();
+  var isIframe = (e && e.parameter && e.parameter.iframe === '1');
 
   function respond(obj) {
     var json = JSON.stringify(obj);
-    var out  = cb ? cb + '(' + json + ')' : json;
-    var mime = cb ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.TEXT;
-    return ContentService.createTextOutput(out).setMimeType(mime);
+    if (isIframe) {
+      var html = '<!DOCTYPE html><html><body><script>'
+        + 'parent.postMessage(' + json + ", '*');"
+        + '<\/script></body></html>';
+      return HtmlService.createHtmlOutput(html)
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
+    return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.TEXT);
   }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -102,21 +106,12 @@ function doGet(e) {
    - В журнале выполнения должно появиться: «Разрешения выданы успешно»
 
 4. Разверните как веб-приложение:
-   - Развернуть → Новое развёртывание
-     (если уже разворачивали: Управление развёртываниями → карандаш → Новая версия → Развернуть)
-   - Тип: Веб-приложение
+   - Развернуть → Управление развёртываниями → карандаш → Новая версия → Развернуть
    - Выполнять как: Я
    - Доступ: Все (в т.ч. анонимные)
-   - Нажмите «Развернуть»
-
-5. Скопируйте ссылку вида:
-   https://script.google.com/macros/s/XXXXXXX/exec
-   Откройте файл дашборда в текстовом редакторе → Ctrl+F → найдите SHEETS_URL = '
-   Вставьте ссылку между кавычками → сохраните файл
 
 ----------------------------------------------------------
 
 БЕЗОПАСНОСТЬ:
 - Пароли хранятся в таблице в открытом виде — подходит для внутреннего инструмента
-- Ссылку на дашборд не публикуйте открыто: URL Apps Script — дополнительный ключ доступа
 - Чтобы заблокировать пользователя — удалите его строку из листа «Доступ»

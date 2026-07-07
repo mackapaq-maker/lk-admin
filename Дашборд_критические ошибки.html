@@ -1554,7 +1554,7 @@ function setStatusFilter(mode, btn) {
 // ============================================================
 // GOOGLE SHEETS — НАСТРОЙКА (заполняется один раз администратором)
 // ============================================================
-const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyoR5EmcEFCBL5u468c_Y6ZidUNFjAhioRf1TtzqgdMY0mYP_BwYeqz9qq-nIdb8_PKoA/exec';
+const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzZ6DuvYECX8pbMEmGzpCJe9telCu2siRYpitEDhKwxnS-clRzQDs2h__X_3EtETjzLIA/exec';
 
 // ============================================================
 // ВХОД
@@ -1568,22 +1568,36 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 function callScript(params) {
-  var qs = Object.keys(params).map(function(k) {
-    return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
-  }).join('&');
-  var url = SHEETS_URL + '?' + qs;
-  var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  var timer = setTimeout(function() {
-    if (controller) controller.abort();
-  }, 20000);
-  return fetch(url, { signal: controller ? controller.signal : undefined })
-    .then(function(r) { clearTimeout(timer); return r.json(); })
-    .catch(function(err) {
+  return new Promise(function(resolve, reject) {
+    var qs = Object.keys(params).map(function(k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+    }).join('&') + '&iframe=1';
+
+    var iframe = document.createElement('iframe');
+    iframe.style.cssText = 'display:none;width:0;height:0;border:0';
+
+    var timer = setTimeout(function() {
+      cleanup();
+      reject(new Error('Нет ответа от сервера — проверьте интернет-соединение'));
+    }, 40000);
+
+    function handler(event) {
+      if (!event.data || typeof event.data !== 'object') return;
+      if (typeof event.data.authorized === 'undefined') return;
+      cleanup();
+      resolve(event.data);
+    }
+
+    function cleanup() {
       clearTimeout(timer);
-      if (err.name === 'AbortError')
-        throw new Error('Нет ответа от сервера — проверьте интернет-соединение');
-      throw new Error('Ошибка подключения: ' + err.message);
-    });
+      window.removeEventListener('message', handler);
+      try { iframe.remove(); } catch(e) {}
+    }
+
+    window.addEventListener('message', handler);
+    iframe.src = SHEETS_URL + '?' + qs;
+    document.body.appendChild(iframe);
+  });
 }
 
 function handleLogin() {
