@@ -1554,7 +1554,7 @@ function setStatusFilter(mode, btn) {
 // ============================================================
 // GOOGLE SHEETS — НАСТРОЙКА (заполняется один раз администратором)
 // ============================================================
-const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzZ6DuvYECX8pbMEmGzpCJe9telCu2siRYpitEDhKwxnS-clRzQDs2h__X_3EtETjzLIA/exec';
+const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzE37ek7kbBQW0v_lpjV_UTMes4WJFrkvzFkLtAgcI0u6eM6QCjEZp8xEYKToUkMRjcjQ/exec';
 
 // ============================================================
 // ВХОД
@@ -1568,35 +1568,50 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 function callScript(params) {
+  var MAX_ATTEMPTS = 2;
+  var ATTEMPT_TIMEOUT = 15000;
+
   return new Promise(function(resolve, reject) {
-    var qs = Object.keys(params).map(function(k) {
-      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
-    }).join('&') + '&iframe=1';
+    var attempt = 0;
 
-    var iframe = document.createElement('iframe');
-    iframe.style.cssText = 'display:none;width:0;height:0;border:0';
+    function tryOnce() {
+      attempt++;
+      var callbackName = 'lkAdminCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      var qs = Object.keys(params).map(function(k) {
+        return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+      }).join('&') + '&callback=' + callbackName;
 
-    var timer = setTimeout(function() {
-      cleanup();
-      reject(new Error('Нет ответа от сервера — проверьте интернет-соединение'));
-    }, 40000);
+      var script = document.createElement('script');
+      var timer = null;
 
-    function handler(event) {
-      if (!event.data || typeof event.data !== 'object') return;
-      if (typeof event.data.authorized === 'undefined') return;
-      cleanup();
-      resolve(event.data);
+      function cleanup() {
+        clearTimeout(timer);
+        delete window[callbackName];
+        try { script.remove(); } catch(e) {}
+      }
+
+      function retryOrFail() {
+        cleanup();
+        if (attempt < MAX_ATTEMPTS) {
+          tryOnce();
+        } else {
+          reject(new Error('Нет ответа от сервера — проверьте интернет-соединение'));
+        }
+      }
+
+      window[callbackName] = function(data) {
+        cleanup();
+        resolve(data);
+      };
+
+      script.onerror = retryOrFail;
+      timer = setTimeout(retryOrFail, ATTEMPT_TIMEOUT);
+
+      script.src = SHEETS_URL + '?' + qs;
+      document.body.appendChild(script);
     }
 
-    function cleanup() {
-      clearTimeout(timer);
-      window.removeEventListener('message', handler);
-      try { iframe.remove(); } catch(e) {}
-    }
-
-    window.addEventListener('message', handler);
-    iframe.src = SHEETS_URL + '?' + qs;
-    document.body.appendChild(iframe);
+    tryOnce();
   });
 }
 

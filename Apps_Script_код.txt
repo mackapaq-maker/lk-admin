@@ -16,16 +16,14 @@ function testAuth() {
 function doGet(e) {
   var email    = ((e && e.parameter && e.parameter.email)    || '').toLowerCase().trim();
   var password = ((e && e.parameter && e.parameter.password) || '').trim();
-  var isIframe = (e && e.parameter && e.parameter.iframe === '1');
+  var callback = ((e && e.parameter && e.parameter.callback) || '').trim();
+  var isJsonp  = /^[a-zA-Z0-9_$]+$/.test(callback);
 
   function respond(obj) {
     var json = JSON.stringify(obj);
-    if (isIframe) {
-      var html = '<!DOCTYPE html><html><body><script>'
-        + 'parent.postMessage(' + json + ", '*');"
-        + '<\/script></body></html>';
-      return HtmlService.createHtmlOutput(html)
-        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    if (isJsonp) {
+      return ContentService.createTextOutput(callback + '(' + json + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
     }
     return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.TEXT);
   }
@@ -109,6 +107,9 @@ function doGet(e) {
    - Развернуть → Управление развёртываниями → карандаш → Новая версия → Развернуть
    - Выполнять как: Я
    - Доступ: Все (в т.ч. анонимные)
+   - ВАЖНО: если это обновление уже существующего деплоя (не первое подключение) —
+     обязательно выберите «Новая версия», иначе старый код (с iframe/postMessage)
+     останется активным на текущем exec-URL и фронтенд с JSONP работать не будет.
 
 ----------------------------------------------------------
 
