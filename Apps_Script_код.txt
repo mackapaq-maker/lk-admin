@@ -5,6 +5,18 @@
 Лист «Доступ» в таблице должен иметь 4 столбца (первая строка — заголовки):
   email | пароль | имя | роль
 
+АРХИТЕКТУРА:
+- Тяжёлый пересчёт данных (чтение исходного листа, обрезка мусорного хвоста)
+  происходит РАЗ В СУТКИ по автоматическому триггеру, ночью — пользователи
+  его не ждут.
+- Результат сжимается (gzip) и сохраняется в служебный лист «_КэшCSV» внутри
+  той же таблицы — это сильно уменьшает и объём хранения, и объём, который
+  потом передаётся в браузер.
+- Вход пользователя (doGet) просто читает уже готовый сжатый кэш и отдаёт
+  его как есть — браузер сам распаковывает на своей стороне.
+- Если кэш ещё ни разу не строился — doGet посчитает данные один раз
+  "по-старому" (медленно), чтобы дашборд всё равно открылся.
+
 ----------------------------------------------------------
 
 // Шаг 1: запустите эту функцию вручную (▶), чтобы выдать разрешения Google.
@@ -12,6 +24,9 @@ function testAuth() {
   SpreadsheetApp.getActiveSpreadsheet();
   Logger.log('Разрешения выданы успешно');
 }
+
+var CACHE_SHEET_NAME = '_КэшCSV';
+var CACHE_CHUNK_SIZE = 45000; // запас от лимита ячейки Google Sheets в 50 000 символов
 
 function doGet(e) {
   var email    = ((e && e.parameter && e.parameter.email)    || '').toLowerCase().trim();
@@ -62,34 +77,93 @@ function doGet(e) {
   var userName = nameCol !== -1 ? found[nameCol] : email;
   var userRole = roleCol !== -1 ? found[roleCol] : '';
 
+  // Быстрая отдача: берём уже готовый сжатый кэш (обновляется раз в сутки триггером).
+  // Если кэша ещё нет (самый первый запуск до setupDailyRefresh) — считаем один раз "по-старому".
+  var csvGz = readCacheGzBase64_();
+  if (csvGz === null) {
+    csvGz = gzipToBase64_(buildFreshCsv_());
+  }
+
+  return respond({
+    authorized: true,
+    user: {name: String(userName), role: String(userRole), email: email},
+    csvGz: csvGz
+  });
+}
+
+// Сжимает текст в gzip и кодирует в base64 — так его можно передать
+// в виде обычной строки внутри JSON и вложить в служебный лист.
+function gzipToBase64_(text) {
+  var blob = Utilities.newBlob(text, 'text/csv');
+  var gzipped = Utilities.gzip(blob);
+  return Utilities.base64Encode(gzipped.getBytes());
+}
+
+// ============================================================
+// КЭШИРОВАНИЕ: тяжёлый пересчёт — раз в сутки по триггеру,
+// пользователи всегда получают уже готовый результат из кэша.
+// ============================================================
+
+// Запустите ОДИН РАЗ вручную (▶), чтобы:
+//  1) сразу построить кэш (дашборд станет быстрым немедленно, не через сутки)
+//  2) поставить автообновление кэша каждую ночь
+function setupDailyRefresh() {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'refreshCache') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('refreshCache').timeBased().everyDays(1).atHour(3).create();
+  refreshCache();
+  Logger.log('Готово: кэш построен, автообновление настроено на ~03:00 каждую ночь');
+}
+
+// Тяжёлая часть — вызывается только триггером (ночью) или вручную,
+// пользователи её не ждут.
+function refreshCache() {
+  var csv = buildFreshCsv_();
+  writeCacheGzBase64_(gzipToBase64_(csv));
+}
+
+// Читает данные из основного листа, обрезая пустой/битый хвост,
+// оставшийся от формул, протянутых далеко вниз по листу.
+// Если что-то пойдёт не так (неожиданная структура листа) — откатывается
+// на старый проверенный способ (весь getDataRange()).
+function buildFreshCsv_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
   var dataSheet = null;
   var sheets = ss.getSheets();
   for (var j = 0; j < sheets.length; j++) {
-    if (sheets[j].getName() !== 'Доступ') { dataSheet = sheets[j]; break; }
+    var name = sheets[j].getName();
+    if (name !== 'Доступ' && name !== CACHE_SHEET_NAME) { dataSheet = sheets[j]; break; }
   }
-  if (!dataSheet)
-    return respond({authorized: false, error: 'Лист с данными не найден'});
+  if (!dataSheet) throw new Error('Лист с данными не найден');
 
-  // Находим реальный конец данных, не читая "хвост" из пустых/битых строк,
-  // оставшихся от формул, протянутых далеко вниз по листу.
   var numCols = dataSheet.getLastColumn();
-  var numRows = dataSheet.getLastRow();
-  var realLastRow = numRows;
+  var data;
 
-  if (numRows > 1 && numCols > 0) {
-    var headerRow = dataSheet.getRange(1, 1, 1, numCols).getValues()[0];
+  try {
+    var numRows = dataSheet.getLastRow();
+    var realLastRow = numRows;
+    var headerRow = numCols > 0 ? dataSheet.getRange(1, 1, 1, numCols).getValues()[0] : [];
     var dateColIndex = headerRow.findIndex(function(h) { return String(h).toLowerCase().trim() === 'дата'; });
-    var scanCol = dateColIndex !== -1 ? dateColIndex + 1 : 1;
 
-    var lastCellRange = dataSheet.getRange(numRows, scanCol);
-    if (lastCellRange.getValue() === '') {
-      var firstDataCellAbove = lastCellRange.getNextDataCell(SpreadsheetApp.Direction.UP);
-      realLastRow = Math.max(1, firstDataCellAbove.getRow());
+    if (numRows > 1 && numCols > 0) {
+      var scanCol = dateColIndex !== -1 ? dateColIndex + 1 : 1;
+      var lastCellRange = dataSheet.getRange(numRows, scanCol);
+      if (lastCellRange.getValue() === '') {
+        var firstDataCellAbove = lastCellRange.getNextDataCell(SpreadsheetApp.Direction.UP);
+        realLastRow = Math.max(1, firstDataCellAbove.getRow());
+      }
     }
+
+    data = dataSheet.getRange(1, 1, realLastRow, numCols).getValues();
+  } catch (trimError) {
+    data = dataSheet.getDataRange().getValues();
   }
 
-  var data = dataSheet.getRange(1, 1, realLastRow, numCols).getValues();
-  var csv = data.map(function(row) {
+  return data.map(function(row) {
     return row.map(function(cell) {
       var s = String(cell);
       if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
@@ -97,12 +171,40 @@ function doGet(e) {
       return s;
     }).join(',');
   }).join('\r\n');
+}
 
-  return respond({
-    authorized: true,
-    user: {name: String(userName), role: String(userRole), email: email},
-    csv: csv
-  });
+// Сохраняет уже сжатую (gzip+base64) строку в служебный лист по кускам —
+// в одной ячейке Google Sheets нельзя хранить больше 50 000 символов.
+function writeCacheGzBase64_(base64) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(CACHE_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(CACHE_SHEET_NAME);
+  sheet.clear();
+
+  var chunks = [];
+  for (var i = 0; i < base64.length; i += CACHE_CHUNK_SIZE) {
+    chunks.push([base64.substring(i, i + CACHE_CHUNK_SIZE)]);
+  }
+  if (chunks.length > 0) {
+    sheet.getRange(1, 1, chunks.length, 1).setValues(chunks);
+  }
+  sheet.getRange(1, 2).setValue(new Date()); // время последнего обновления, для справки
+}
+
+// Читает сжатую (gzip+base64) строку из служебного листа. Возвращает null, если кэша ещё нет.
+function readCacheGzBase64_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(CACHE_SHEET_NAME);
+  if (!sheet) return null;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 1) return null;
+
+  var values = sheet.getRange(1, 1, lastRow, 1).getValues();
+  var parts = [];
+  for (var i = 0; i < values.length; i++) {
+    if (typeof values[i][0] === 'string') parts.push(values[i][0]);
+  }
+  return parts.length ? parts.join('') : null;
 }
 
 ----------------------------------------------------------
@@ -121,7 +223,16 @@ function doGet(e) {
      нажмите «Дополнительные настройки» → «Перейти на страницу ... (небезопасно)» → «Разрешить»
    - В журнале выполнения должно появиться: «Разрешения выданы успешно»
 
-4. Разверните как веб-приложение:
+4. ПОСТАВЬТЕ АВТООБНОВЛЕНИЕ (обязательный шаг, один раз!):
+   - В выпадающем списке функций выберите «setupDailyRefresh»
+   - Нажмите ▶ Запустить (может занять минуту — это та самая "тяжёлая" часть,
+     она выполняется прямо сейчас один раз, чтобы кэш появился сразу же,
+     не дожидаясь ночи)
+   - В журнале выполнения должно появиться: «Готово: кэш построен, автообновление...»
+   - Дальше кэш будет сам обновляться каждую ночь около 03:00 — руками
+     ничего делать больше не нужно (если только не изменится структура листа)
+
+5. Разверните как веб-приложение:
    - Развернуть → Управление развёртываниями → карандаш → Новая версия → Развернуть
    - Выполнять как: Я
    - Доступ: Все (в т.ч. анонимные)
@@ -134,3 +245,14 @@ function doGet(e) {
 БЕЗОПАСНОСТЬ:
 - Пароли хранятся в таблице в открытом виде — подходит для внутреннего инструмента
 - Чтобы заблокировать пользователя — удалите его строку из листа «Доступ»
+
+ПРИМЕЧАНИЕ:
+- В таблице появится служебный лист «_КэшCSV» — не удаляйте и не редактируйте
+  его вручную, он используется как хранилище готовых данных для быстрой отдачи
+  (данные там хранятся в сжатом виде, в виде текста — это нормально, так и
+  задумано, открывать и читать его вручную не нужно).
+- Если структура исходного листа с данными сильно изменится (например,
+  переставятся столбцы) — просто запустите «refreshCache» вручную ещё раз.
+- Дашборду (dashboard_6.html) для распаковки данных нужен современный браузер
+  с поддержкой DecompressionStream (Chrome, Edge, Firefox, Safari последних
+  версий — актуальные браузеры конца 2023 года и новее).

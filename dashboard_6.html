@@ -1489,7 +1489,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 function callScript(params) {
   var MAX_ATTEMPTS = 2;
-  var ATTEMPT_TIMEOUT = 15000;
+  var ATTEMPT_TIMEOUT = 30000;
 
   return new Promise(function(resolve, reject) {
     var attempt = 0;
@@ -1535,6 +1535,19 @@ function callScript(params) {
   });
 }
 
+async function csvFromResponse_(resp) {
+  if (resp.csv) return resp.csv;
+  if (!resp.csvGz) return '';
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('Ваш браузер не поддерживает распаковку данных — обновите браузер (нужен Chrome/Edge/Firefox/Safari свежее конца 2023 года)');
+  }
+  const binary = atob(resp.csvGz);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).text();
+}
+
 function handleLogin() {
   if (!SHEETS_URL) {
     showLoginError('Дашборд не настроен — SHEETS_URL не заполнен. Обратитесь к администратору.');
@@ -1551,7 +1564,7 @@ function handleLogin() {
   hideLoginError();
 
   callScript({email: email, password: password})
-    .then(function(resp) {
+    .then(async function(resp) {
       btn.textContent = 'Войти';
       btn.disabled = false;
       if (!resp.authorized) {
@@ -1560,7 +1573,8 @@ function handleLogin() {
       }
       DATA_SOURCE = {type: 'url', url: SHEETS_URL, email: email, password: password};
       CURRENT_USER = resp.user;
-      RAW = parseData(Papa.parse(resp.csv, {header: true, skipEmptyLines: true}).data);
+      const csvText = await csvFromResponse_(resp);
+      RAW = parseData(Papa.parse(csvText, {header: true, skipEmptyLines: true}).data);
       document.getElementById('upload-screen').style.display = 'none';
       document.getElementById('dashboard').style.display = 'block';
       const ui = document.getElementById('current-user-info');
@@ -1595,9 +1609,10 @@ function refreshData() {
   const btn = document.getElementById('refresh-data-btn');
   if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
   callScript({email: DATA_SOURCE.email || '', password: DATA_SOURCE.password || ''})
-    .then(function(resp) {
+    .then(async function(resp) {
       if (!resp.authorized) { goBack(); return; }
-      RAW = parseData(Papa.parse(resp.csv, {header: true, skipEmptyLines: true}).data);
+      const csvText = await csvFromResponse_(resp);
+      RAW = parseData(Papa.parse(csvText, {header: true, skipEmptyLines: true}).data);
       if (CHART_TREND){CHART_TREND.destroy();CHART_TREND=null;}
       if (CHART_ERR){CHART_ERR.destroy();CHART_ERR=null;}
       if (CHART_DOW){CHART_DOW.destroy();CHART_DOW=null;}
