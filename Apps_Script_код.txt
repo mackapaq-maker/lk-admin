@@ -163,9 +163,14 @@ function buildFreshCsv_() {
     data = dataSheet.getDataRange().getValues();
   }
 
+  // Дашборд (parseData во фронтенде) ждёт даты в виде текста «дд.мм.гггг»
+  // и делает dateStr.split('.') — обычный String(cell) для ячейки-Date даёт
+  // JS-формат вида "Mon Dec 29 2025 00:00:00 GMT+0500 (...)", в котором точек
+  // нет вообще, и строка молча теряется при парсинге. Форматируем явно.
+  var tz = ss.getSpreadsheetTimeZone();
   return data.map(function(row) {
     return row.map(function(cell) {
-      var s = String(cell);
+      var s = (cell instanceof Date) ? Utilities.formatDate(cell, tz, 'dd.MM.yyyy') : String(cell);
       if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
         return '"' + s.replace(/"/g, '""') + '"';
       return s;
